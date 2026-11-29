@@ -398,6 +398,7 @@ def main(argv=None) -> int:
     ap.add_argument("--pool-freqs", type=float, nargs="+", help="pick seeds over these frequencies together (with --atlas / --extra-cases)")
     ap.add_argument("--extra-cases", type=Path, nargs="*", default=[], help="8 x 4 result files to also pick seeds from (freq_explore, frequency_sweep --mesh 8 4)")
     ap.add_argument("--out", type=Path, default=OUT)
+    ap.add_argument("--seeds", type=Path, help="JSON list of seeds to search, as pick_seeds makes them (wingstudy.optimize_tops)")
     ap.add_argument("--top", type=int, default=1, help="seed this many of the best single-sheet wings per budget (default 1)")
     ap.add_argument("--exclude", nargs="*", default=[], help="skip seed wings whose key starts with any of these prefixes")
     ap.add_argument("--dry", action="store_true", help="list the seeds and the first round's size, solve nothing")
@@ -408,6 +409,8 @@ def main(argv=None) -> int:
         return 0
     if a.from_summary:
         seeds = seeds_from_summary(a.from_summary, a.factor)
+    elif a.seeds:
+        seeds = S.read_json(a.seeds)
     else:
         results = [S.read_json(S.study_dir(s) / "results.json") for s in a.studies if (S.study_dir(s) / "results.json").exists()]
         cases = []

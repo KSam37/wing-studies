@@ -1189,8 +1189,9 @@ const RF=x=>x.freq??(x.numerics&&x.numerics.freq)??1;
 function refineBest(B,fs,sheet=TOPS.sheet){const R2=D.refine_curve;if(!R2)return null;let y=null;fs=[].concat(fs);
   for(const q of R2.seeds){const z=q.final;if(Math.abs(q.budget_Nm-B)>1e-9||!fs.some(f=>Math.abs(RF(q)-f)<1e-9)||(sheet&&(q.single_sheet===false||z&&z.span>SHEET/1000+1e-6))||!z||z.thrust==null||!(z.torque<=B+1e-9)||!q.final_chords_mm)continue;if(!y||z.thrust>y.final.thrust)y=q}
   return y}
-function baselineOfKey(k){const R=D.refine_top,BL=D.refine_baseline;if(!R||!BL)return null;
-  const s=R.seeds.find(q=>q.source&&q.source.key===k);return s?BL.seeds.find(q=>q.id===s.id)||null:null}
+function baselineOfKey(k){const R=D.refine_top,BL=D.refine_baseline,fp=D.fine_pick&&D.fine_pick[k];
+  const s=R&&BL?R.seeds.find(q=>q.source&&q.source.key===k):null,b=s?BL.seeds.find(q=>q.id===s.id)||null:null;
+  return b||fp||null}   // fine_pick: the top wing on 21 x 12, from wingstudy.optimize_tops
 function optFor(B,i){const y=refineBest(B,topFreqs());if(!y)return null;
   const r=Object.entries(D.row_search||{}).find(([,v])=>v.refine&&v.winner&&v.winner_of.includes(y.id));if(!r)return null;
   const b=i!=null?baselineOfKey(C.k[i]):null;

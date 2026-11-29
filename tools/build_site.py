@@ -104,6 +104,20 @@ def build(out: Path) -> None:
         parts = [json.loads((d / f"{name}.json").read_text(encoding="utf-8")) for d in runs if (d / f"{name}.json").exists()]
         if parts:
             D[key] = {**parts[0], "runs": [d.name for d in runs], "seeds": [s for x in parts for s in x["seeds"]]}
+    # wingstudy.optimize_tops runs (atlas/fine-top/<run>/summary.json): each top wing searched straight on 21 x 12 as a
+    # smooth curve. Same seed format as stage2, so they join refine_curve; each seed's recheck is the top wing itself on
+    # that mesh, which the Top tab compares the optimized wing against (fine_pick, by source key).
+    fine = [json.loads(p.read_text(encoding="utf-8")) for p in sorted((ROOT / "atlas" / "fine-top").glob("*/summary.json"))]
+    if fine:
+        rc = D.get("refine_curve") or {**fine[-1], "runs": [], "seeds": []}
+        by_id = {x["id"]: x for x in rc["seeds"]}
+        for x in (q for f in fine for q in f["seeds"]):
+            by_id[x["id"]] = x                                  # a later run of the same seed replaces the earlier one
+        D["refine_curve"] = {**rc, "seeds": list(by_id.values())}
+        D["fine_pick"] = {x["source"]["key"]: {"id": x["id"], "numerics": x.get("numerics"),
+                                               **{k: x["recheck"].get(k) for k in ("status", "thrust", "torque", "tip_twist", "span")}}
+                          for f in fine for x in f["seeds"] if x.get("recheck") and (x.get("source") or {}).get("key")}
+        print(f"fine-mesh optimized top wings: {sum(len(f['seeds']) for f in fine)} seeds in {len(fine)} runs")
     n = study_atlas.merge_refinement(D, [D.get("refine_top"), D.get("refine_curve")])
     if n:
         print(f"optimized shapes: {n} map rows")
