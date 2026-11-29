@@ -1460,7 +1460,7 @@ function faavTopHTML(){
    <div class="chips" style="margin:0 0 6px">${fs.map(f=>chip(f===TOPS.f,f<0?'All frequencies':D.freqs[f]+' Hz',`setTop('f',${f})`)).join('')}</div>
    <div class="chips" style="margin:0 0 10px">${chip(TOPS.sheet,`One sheet (≤ ${SHEET} mm)`,"setTop('sheet',true)")}${chip(!TOPS.sheet,'Any span (joined sheet)',"setTop('sheet',false)")}</div>${pwrBar()}`;
   if(!rows.length)return h+`<div class="card"><p>No verified FAAV wings at ${topFreqLabel()}.</p></div>`;
-  h+=levelsCard(TOPS.sheet?rowsSheet:rows,rowsSheet)+sliceCard(allRows)+testWingsCard()
+  h+=testWingsCard()+levelsCard(TOPS.sheet?rowsSheet:rows,rowsSheet)+sliceCard(allRows)
     +strouhalCard(i=>FAAV(i)&&!EXTRA[i]&&!FINE(i)&&(!TOPS.sheet||SPAN[i]<=SHEET+0.5),`for the FAAV build${TOPS.sheet?` within one ${SHEET} mm sheet`:', any span'}, at every frequency simulated`)
     +favouritesCard()+`<div class="card"><h3>Convergence</h3><p class="small">Mesh convergence of these numbers: see the <a href="#" onclick="go('conv');return false">Convergence</a> tab.</p></div>`;
   return h}
