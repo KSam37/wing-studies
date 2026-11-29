@@ -145,7 +145,7 @@ def merge(D: dict, studies: list[tuple[dict, dict]]) -> int:
             vals = {"s": sid, "m": _model(D, c["model"], c["structure"]), "f": fi, "T": c["thrust_N"],
                     "Q": c["torque_Nm"], "H": c["half_span_mm"], "W": c.get("tip_twist_deg"),
                     "S": _index(D["statuses"], c["status"]),
-                    "src": SRC_STUDY | (SRC_SEARCH if spec["kind"] in ("evolutionary", "bayesian") else 0), "k": c["key"],
+                    "src": SRC_STUDY | (SRC_SEARCH if spec["kind"] == "evolutionary" else 0), "k": c["key"],   # Bayesian samples are not search steps
                     "obj": (role["bits"] | (16 if role["seed"] and not role["winner_of"] else 0)) if role else 0}
             rows_of[c["key"]] = row
             if spec["kind"] == "evolutionary":

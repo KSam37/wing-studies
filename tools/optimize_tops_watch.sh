@@ -3,8 +3,8 @@
 #
 #   bash tools/optimize_tops_watch.sh [WORKERS] [INTERVAL_S]
 #
-# Every INTERVAL_S seconds (default 1800), once no other "python -m wingstudy..." run is going (two checks 5 minutes
-# apart), it copies finished refine_top summaries from outputs/fine-top/ to atlas/fine-top/, asks
+# Every INTERVAL_S seconds (default 1800), once no other "python -m wingstudy..." run is going and no queue holds
+# outputs/.queue-lock (two checks 5 minutes apart), it copies finished refine_top summaries from outputs/fine-top/ to atlas/fine-top/, asks
 # wingstudy.optimize_tops whether any top wing (best single-sheet wing per frequency and torque budget) has not been
 # optimized on the fine mesh, and if so optimizes it. New atlas/fine-top summaries are committed and pushed to main,
 # and CI rebuilds the site. Log: outputs/optimize-tops-watch.log. Stop it by killing the bash process.
@@ -25,7 +25,7 @@ log() { echo "$(date '+%F %T') $*"; }
 while true; do
   quiet=0
   while [ $quiet -lt 2 ]; do
-    if [ "$(busy)" -eq 0 ]; then quiet=$((quiet + 1)); else quiet=0; fi
+    if [ "$(busy)" -eq 0 ] && [ ! -f outputs/.queue-lock ]; then quiet=$((quiet + 1)); else quiet=0; fi
     [ $quiet -lt 2 ] && sleep 300
   done
   for s in outputs/fine-top/*/summary.json; do         # runs that finished while the machine was busy
