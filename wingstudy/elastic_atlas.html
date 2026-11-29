@@ -1111,10 +1111,11 @@ function selectDesign(i){
 }
 // Cut file for the water jet: the half-wing outline at 1:1 in mm, one closed path, no fill. Leading edge straight
 // along the top (the rod line), root edge on the left. The other wing is the same outline mirrored.
-function cutSVG(i){const pts=designOutline(i);if(!pts.length)return;const M=10,span=pts[pts.length-1][0],cmax=Math.max(...pts.map(p=>p[1]));
+function cutSVG(i){cutFile(designOutline(i),`${configName(i)}, ${D.freqs[C.f[i]]} Hz, ${fmt(C.T[i],3)} N at ${fmt(C.Q[i],3)} N·m, half-span ${Math.round(SPAN[i])} mm, key ${C.k[i]}`,
+  `wing-${C.k[i].slice(0,8)}-${D.freqs[C.f[i]]}Hz-${Math.round(SPAN[i])}mm.svg`)}
+function cutFile(pts,t,name){if(!pts.length)return;const M=10,span=pts[pts.length-1][0],cmax=Math.max(...pts.map(p=>p[1]));
   const f=v=>(Math.round(v*1000)/1000).toString(),xy=[[0,0],[span,0],...pts.slice().reverse().map(p=>[p[0],p[1]])];
   const W=span+2*M,H=cmax+2*M,d='M'+xy.map(([x,y])=>f(x+M)+','+f(y+M)).join(' L')+' Z';
-  const t=`${configName(i)}, ${D.freqs[C.f[i]]} Hz, ${fmt(C.T[i],3)} N at ${fmt(C.Q[i],3)} N·m, half-span ${Math.round(SPAN[i])} mm, key ${C.k[i]}`;
   const svg=`<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${f(W)}mm" height="${f(H)}mm" viewBox="0 0 ${f(W)} ${f(H)}">
 <title>${esc(t)}. Half-wing, 1:1 mm, straight leading edge on top, root on the left; mirror for the other wing.</title>
@@ -1122,7 +1123,7 @@ function cutSVG(i){const pts=designOutline(i);if(!pts.length)return;const M=10,s
 </svg>
 `;
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
-  a.download=`wing-${C.k[i].slice(0,8)}-${D.freqs[C.f[i]]}Hz-${Math.round(SPAN[i])}mm.svg`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+  a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
 function downloadCSV(){
   const head=['study','plate','leading_edge_bc','freq_hz','status','thrust_N','peak_torque_Nm','tip_twist_deg','half_span_mm','strouhal','area_cm2','c1_mm','c2_mm','c3_mm','c4_mm','c5_mm','c6_mm','c7_mm','c8_mm','source','key'];
   const rows=VIS.map(i=>[D.studies[C.s[i]].id,D.models[C.m[i]].id,'"'+BCS[BC_OF[C.m[i]]][1]+'"',D.freqs[C.f[i]],STATUS[C.S[i]],C.T[i],C.Q[i],C.W[i]??'',Math.round(SPAN[i]),ST[i].toFixed(3),isFinite(AREA[i])?AREA[i].toFixed(1):'',...(isCat(i)?Array(8).fill(''):chordsOf(i)),isCat(i)?'catalog #'+CAT.number[i-CAT0]:(C.src[i]&1?'search':'')+(C.src[i]&2?' map':''),C.k[i]].join(','));
@@ -1428,6 +1429,29 @@ function convergenceCard(){const sts=D.convergence||[];
       h+=`<tr ${i!=null?`data-row="${i}" style="cursor:pointer"`:''}><td class="small">${w.role==='top'?'<b>top</b>':w.role}<br><code class="tiny">${esc((w.source_key||'').slice(0,10))}</code></td><td style="width:140px">${outlineSVG(activeOutline(w.chords_mm,w.half_span_mm),{w:130,h:40,spanMax:Math.max(420,w.half_span_mm*1.02),color:modelColor(w.model)})}</td><td class="n">${Math.round(w.half_span_mm)} mm</td><td class="n">${fmt(b.thrust_N,3)}</td><td class="n">${fmt(t.fine,3)}</td><td class="n">${t.extrapolated==null?'–':fmt(t.extrapolated,3)}</td><td class="n">${pct(t.base_error_pct)}</td><td class="n">${t.gci_pct==null?'–':fmt(t.gci_pct,1)+'%'}</td><td class="n">${t.p==null?(t.behaviour||'–'):fmt(t.p,1)}</td><td class="n">${fmt(b.torque_Nm,3)}</td><td class="n">${pct(q.base_error_pct)}</td></tr>`}
     h+='</table></div>'}
   return h+'</div>'}
+// The three wings chosen to build (wingstudy.test_wings --pick, atlas/test-wings.json): rules, 8 x 4 numbers at the
+// sizing frequency, share of the best wing at every frequency, and the fine-mesh optimized outline once it exists.
+function twOutline(x){const o=x.optimized;return o?activeOutline(o.chords_mm,o.half_span_mm):activeOutline(x.chords_mm,x.half_span_mm)}
+function twCut(k){const x=D.test_wings.picks[k],o=x.optimized;
+  cutFile(twOutline(x),`${x.role} test wing ${x.id}: ${o?`optimized (${o.stage}), ${fmt(o.thrust,3)} N at ${fmt(o.torque,3)} N·m`:`8 × 4 design, ${fmt(x.thrust,3)} N at ${fmt(x.torque,3)} N·m`}, 1 Hz, half-span ${Math.round(o?o.half_span_mm:x.half_span_mm)} mm, key ${x.key}`,
+    `test-wing-${x.role}-${x.id}-${Math.round(o?o.half_span_mm:x.half_span_mm)}mm${o&&o.stage.startsWith('stage 2')?'':'-provisional'}.svg`)}
+function testWingsCard(){const W=D.test_wings;if(!W)return '';const F=W.freqs;
+  const pct=v=>Math.round(100*v)+'%',cols={top:'var(--good)',middle:'var(--accent)',poor:'var(--bad)'};
+  const rows=W.picks.map((x,k)=>{const o=x.optimized,fin=o&&o.stage.startsWith('stage 2');
+    return `<tr><td><b>${x.role}</b><br><code>${x.id}</code><div style="width:190px">${outlineSVG(twOutline(x),{w:190,h:70,color:cols[x.role]||'var(--accent)',labels:true})}</div></td>
+    <td class="small" style="min-width:200px;max-width:260px">${esc(x.rule)}</td>
+    <td class="n"><b>${fmt(x.thrust,2)} N</b> at ${fmt(x.torque,2)} N·m<br>${Math.round(x.half_span_mm)} mm · ${x.percentile}th pct</td>
+    ${x.share.map(v=>`<td class="n">${pct(v)}</td>`).join('')}
+    <td class="n">${Math.round(x.thin_mm)} mm</td>
+    <td class="n">${o?`<b>${fmt(o.thrust,2)} N</b> at ${fmt(o.torque,2)} N·m<br>${Math.round(o.half_span_mm)} mm<br><span class="tiny ${fin?'muted':''}">${esc(o.stage)}</span>`:'<span class="muted">not yet</span>'}</td>
+    <td><button class="iconbtn" style="width:auto;padding:0 8px" onclick="twCut(${k})" title="Half-wing outline at 1:1 mm, one closed path">⤓ SVG${fin?'':' (provisional)'}</button></td></tr>`}).join('');
+  return `<details class="card" open><summary><b>Wings chosen to build</b> <span class="small muted">${W.picks.map(x=>`${x.role} <code>${x.id}</code>`).join(' · ')}, at ${W.budget_Nm} N·m and ${W.sized_at_hz} Hz</span></summary><p class="small" style="max-width:980px;margin-top:8px">Three FAAV wings for the experiment, each picked by a fixed rule. They are sized to ${W.budget_Nm} N·m at ${W.sized_at_hz} Hz, so at higher frequencies the same built wing runs above that torque.
+    <b>Pool:</b> ${W.pool} distinct one-sheet outlines (the 10 best at every frequency plus a spread of the 1 Hz population), each solved on ${esc(W.mesh)} at ${F.join(', ')} Hz with its half-span resized until peak torque is ${W.budget_Nm} N·m. ${W.solved_everywhere} solved at every frequency; ${W.eligible} of those also reach 0.95–1 N·m at 1 Hz within one sheet, and the picks come from those.
+    <b>Share</b> = thrust ÷ the best wing in the pool at that frequency (best: ${F.map((f,j)=>fmt(W.best[j],2)+' N').join(', ')}). Percentile is within the ${W.population.toLocaleString()} one-sheet FAAV wings at 0.9–1 N·m and 1 Hz.
+    <b>Thin edge</b> = span where the chord is under 30 mm; the model holds the leading edge rigid, so it cannot say how much such edges bend.
+    The optimized outline (refine_top stage 1, then the stage 2 smooth-curve fit on 21 × 12, 1 Hz, ≤ ${W.budget_Nm} N·m) replaces the 8 × 4 one once stage 2 finishes; until then the SVG is the 8 × 4 or stage 1 outline and is marked provisional.</p>
+    <div style="overflow-x:auto"><table class="lb small"><tr><th>Wing</th><th>Rule</th><th>8 × 4 at 1 Hz</th>${F.map(f=>`<th>${f} Hz</th>`).join('')}<th>Thin edge</th><th>Optimized</th><th>Cut file</th></tr>${rows}</table></div>
+    <p class="small muted" style="max-width:980px">Is the best 1 Hz wing also best at 2 Hz? Rank correlation of thrust at ${W.budget_Nm} N·m with the 1 Hz ranking: ${F.filter(f=>f!==1).map(f=>`${f} Hz ${fmt(W.rank_corr_vs_1hz[String(f)],2)}`).join(', ')}. The ranking holds to 1.25 Hz and is mostly reshuffled by 2 Hz, where many wings sit at the torsion model's 80° twist limit.</p></details>`}
 function faavTopHTML(){
   const rows=faavRows(false),rowsSheet=faavRows(true),allRows=TOPS.sheet?rowsSheet:rows;
   const fs=[-1,...D.freqs.map((f,k)=>k).filter(k=>{for(let i=0;i<N;i++)if(C.f[i]===k&&FAAV(i))return true;return false})];
@@ -1436,7 +1460,7 @@ function faavTopHTML(){
    <div class="chips" style="margin:0 0 6px">${fs.map(f=>chip(f===TOPS.f,f<0?'All frequencies':D.freqs[f]+' Hz',`setTop('f',${f})`)).join('')}</div>
    <div class="chips" style="margin:0 0 10px">${chip(TOPS.sheet,`One sheet (≤ ${SHEET} mm)`,"setTop('sheet',true)")}${chip(!TOPS.sheet,'Any span (joined sheet)',"setTop('sheet',false)")}</div>${pwrBar()}`;
   if(!rows.length)return h+`<div class="card"><p>No verified FAAV wings at ${topFreqLabel()}.</p></div>`;
-  h+=levelsCard(TOPS.sheet?rowsSheet:rows,rowsSheet)+sliceCard(allRows)
+  h+=levelsCard(TOPS.sheet?rowsSheet:rows,rowsSheet)+sliceCard(allRows)+testWingsCard()
     +strouhalCard(i=>FAAV(i)&&!EXTRA[i]&&!FINE(i)&&(!TOPS.sheet||SPAN[i]<=SHEET+0.5),`for the FAAV build${TOPS.sheet?` within one ${SHEET} mm sheet`:', any span'}, at every frequency simulated`)
     +favouritesCard()+`<div class="card"><h3>Convergence</h3><p class="small">Mesh convergence of these numbers: see the <a href="#" onclick="go('conv');return false">Convergence</a> tab.</p></div>`;
   return h}

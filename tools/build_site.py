@@ -130,6 +130,10 @@ def build(out: Path) -> None:
         n = study_atlas.merge_optimized_search_mesh(D, D["frequency_sweep"])
         if n:
             print(f"optimized shapes on 8 x 4: {n} map rows")
+    tw = ROOT / "atlas" / "test-wings.json"          # wingstudy.test_wings --pick: the three wings chosen to build
+    if tw.exists():
+        D["test_wings"] = json.loads(tw.read_text(encoding="utf-8"))
+        print(f"wings chosen to build: {', '.join(x['role'] + ' ' + x['id'] for x in D['test_wings']['picks'])}")
     fx = ROOT / "atlas" / "freq-explore.json"       # wingstudy.freq_explore output: top shapes at higher frequencies
     if fx.exists():
         print(f"higher frequencies on 8 x 4: {study_atlas.merge_freq_explore(D, json.loads(fx.read_text(encoding='utf-8')))} map rows")
