@@ -206,6 +206,7 @@ table.cov .cov-n{font-size:1.15em;font-weight:600;font-variant-numeric:tabular-n
       <button class="chip" id="f-faav" aria-pressed="true" title="Colour only the wing that was built (0.5 mm carbon sheet, chordwise elasticity, pivoting freely on a stiff leading edge that neither bends nor twists); every other wing is drawn in grey behind it. Nothing is hidden.">Highlight FAAV build</button>
       <button class="chip off" id="f-fav" aria-pressed="false" title="Only designs starred as favourites (shared and your own)">★ Favourites</button>
       <button class="chip off" id="f-steps" aria-pressed="false" title="Searches solve many wings on the way to their result. By default the map shows each search's final variants only (search winners, the end of every lineage, the campaign winners and the optimized standouts), plus favourites. Turn this on to show every wing every search solved, trial and intermediate steps included.">Show every search step</button>
+      <button class="chip off" id="f-pwr" aria-pressed="false" title="Hide wings whose estimated peak power (peak torque × 3.29·f) is over the motor's share for one wing. Set the motor power, drivetrain efficiency and wings per motor on the Top performing wings tab (default 67 W × 70 % ÷ 2 = 23.5 W).">Motor power limit</button>
       <span style="flex:1"></span>
       <button class="iconbtn ftoggle" id="f-toggle" style="width:auto;padding:0 10px" aria-expanded="false">Filters</button>
       <button class="iconbtn" id="f-reset" style="width:auto;padding:0 10px">Reset filters</button>
@@ -341,6 +342,20 @@ const U_FWD=0.5, K_CUSTOM=Math.sin(34*Math.PI/180)+Math.sin(26*Math.PI/180), K_S
 const ST=new Float32Array(N), TIPA=new Float32Array(N);
 for(let i=0;i<N;i++){const k=isCat(i)&&CAT.cohorts[CAT.cohort[i-CAT0]].waveform==='sine'?K_SINE:K_CUSTOM;
   TIPA[i]=k*SPAN[i];ST[i]=D.freqs[C.f[i]]*TIPA[i]/1000/U_FWD}
+// Peak mechanical power per wing, an upper estimate: peak fluid root torque × peak flapping rate. Both strokes above
+// peak at the rate of a ±30° sine, ω = 2π·f·(30° in rad) = 3.29·f rad/s. The true peak is at most this (torque and
+// rate need not peak together); the inertia of the wing and linkage is not included.
+const OMEGA_PER_HZ=2*Math.PI*(30*Math.PI/180), POWER=new Float32Array(N);
+for(let i=0;i<N;i++)POWER[i]=C.Q[i]>0?C.Q[i]*OMEGA_PER_HZ*D.freqs[C.f[i]]:NaN;
+// Motor power limit, shared by the Top tab (on by default) and the Wing map (off). AS2303 KV1500: 67 W is the
+// 180 s maximum most listings give (one gives 30 W continuous). Drivetrain efficiency and wings per motor are guesses.
+const PWR={motor:67,eff:0.7,wings:2,top:true,map:false};
+const pwrLimit=()=>PWR.motor*PWR.eff/PWR.wings, pwrOK=i=>!(POWER[i]>pwrLimit()+1e-9);
+function setPwr(k,v){PWR[k]=v;renderWinners();if(PWR.map)drawMap()}
+function pwrBar(){const n=(k,v,w,a)=>`<input type="number" ${a} value="${v}" style="width:${w}px" onchange="setPwr('${k}',${k==='eff'?'(+this.value||70)/100':'+this.value||PWR.'+k})">`;
+  return `<div class="chips small" style="margin:0 0 10px;align-items:center;gap:6px"><button class="chip ${PWR.top?'':'off'}" aria-pressed="${PWR.top}" onclick="setPwr('top',!PWR.top)" title="Hide wings whose estimated peak power is over the motor's share for one wing">Motor power limit</button>
+    <label>motor ${n('motor',PWR.motor,56,'min="1" step="1"')} W</label> × <label>${n('eff',Math.round(PWR.eff*100),48,'min="5" max="100" step="5"')} % drivetrain</label> ÷ <label>${n('wings',PWR.wings,40,'min="1" max="4" step="1"')} wings</label>
+    = <b>${fmt(pwrLimit(),1)} W</b> peak per wing <span class="muted">(AS2303 KV1500; power ≈ peak torque × 3.29·f)</span></div>`}
 // polygon [[spanwise mm, chordwise mm]...] for any row
 function polyOf(i){if(isCat(i)){const f=CAT.poly[i-CAT0],p=[];for(let k=0;k<f.length;k+=2)p.push([f[k],f[k+1]]);return p}
   const o=designOutline(i);return [...o.map(p=>[p[0],0]),...o.slice().reverse().map(p=>[p[0],p[1]])]}
@@ -361,6 +376,7 @@ const AXES={
   root:{label:'Root chord (mm)',get:i=>ROOT[i]},
   twist:{label:'Tip twist amplitude (±°)',get:i=>C.W[i]},
   ratio:{label:'Thrust ÷ torque (1/m)',get:i=>C.Q[i]>0?C.T[i]/C.Q[i]:null},
+  power:{label:'Peak power per wing, upper estimate (W)',get:i=>isFinite(POWER[i])?POWER[i]:null},
 };
 
 /* ---------- outlines (to scale) ---------- */
@@ -602,7 +618,7 @@ function constantsCard(){
    ${sec('Carbon fibre',[['Sheet','plain-weave carbon/epoxy, 0.25, 0.5 or 1 mm thick; FAAV build 0.5 mm'],['Sheet shear modulus G₁₂','4.5 GPa (sets torsional stiffness; a ±45° layup would be about 4× stiffer)'],['Sheet Young\'s modulus','50 GPa (warping and spanwise bending)'],['Density','1550 kg/m³ (sheet and rod)'],['Leading-edge rod','carbon tube, 5 mm outside and 3 mm inside diameter, G = 4.5 GPa, E = 120 GPa (spanwise model)']])}
    ${sec('Structural model',[['Chordwise','strips pitch about a straight, fixed leading edge; plate torsion plus warping stiffness'],['Damping','2 % of critical, stiffness-proportional at the flap frequency'],['Fluid added mass','0.5 × the 2-D flat-plate value by default, checked across 0.35 to 0.7 (verification)'],['Time integration','generalized-α, high-frequency damping ρ∞ = 0.6'],['Validity limits','twist above 80° stops the run; spanwise runs also stop above 20° bending or a tip deflection over 25 % of span']])}
    ${sec('Fluid solver',[['Method','unsteady vortex-lattice (Ptera Software), inviscid and attached flow'],['Wake','prescribed: shed vortices convect with the free stream, not with their own induced velocity; the last 2 cycles of wake are kept'],['Mesh','8 spanwise × 4 chordwise panels on the search mesh; finer meshes in the convergence runs'],['Time step','50 steps per cycle, 4 cycles; results from the last cycle']])}
-   ${sec('Outputs and checks',[['Thrust','mean streamwise force over the last cycle, one wing'],['Torque','peak |root roll moment| over the last cycle, one wing'],['Settled','last two cycles within 5 %'],['Verified','two added-mass factors agree within 3 %; if not, the time step is halved and the check repeated (once in the searches, up to twice in later runs)']])}
+   ${sec('Outputs and checks',[['Thrust','mean streamwise force over the last cycle, one wing'],['Torque','peak |root roll moment| over the last cycle, one wing'],['Power','upper estimate of the peak: peak torque × peak flap rate 2π·f·30° = 3.29·f rad/s (wing and linkage inertia not included). The Top tab hides wings over their share of the motor power, by default 67 W (AS2303 KV1500, 180 s maximum) × 70 % drivetrain ÷ 2 wings = 23.5 W'],['Settled','last two cycles within 5 %'],['Verified','two added-mass factors agree within 3 %; if not, the time step is halved and the check repeated (once in the searches, up to twice in later runs)']])}
   </div><p class="note small" style="margin-top:10px">What the model leaves out: viscous drag and skin friction, flow separation and leading-edge vortices at large angles, the body and the other wing, free-surface and wall effects, and wake roll-up (the wake is prescribed). Torque is the only motor limit applied; power is not limited.</p></div>`}
 // Every wing shape, one row each; click a shape for every configuration it was simulated in.
 const SHP={q:'',sort:'best',multi:false,faav:false,page:0,open:null,per:40};
@@ -797,6 +813,7 @@ function initMapControls(){
   $('#f-faav').onclick=()=>{M.faav=!M.faav;M.view=null;drawMap()};
   $('#f-fav').onclick=()=>{M.favOnly=!M.favOnly;M.view=null;drawMap()};
   $('#f-steps').onclick=()=>{M.steps=!M.steps;M.view=null;drawMap()};
+  $('#f-pwr').onclick=()=>{PWR.map=!PWR.map;M.view=null;drawMap()};
   $('#f-reset').onclick=()=>{tlStop();Object.assign(M,mapDefaults(),{spLo:SPAN_LIM[0],spHi:SPAN_LIM[1],stLo:ST_LIM[0],stHi:ST_LIM[1],until:TL.length-1,view:null});spSync();stSync();
     drawMap()};
   initTimeline();
@@ -845,7 +862,7 @@ function chipRow(el,items,set,colorFn){
     chipRow(el,items,set,colorFn);M.view=null;drawMap()});
 }
 function renderChips(){
-  for(const [id,on] of [['f-faav',M.faav],['f-fav',M.favOnly],['f-steps',M.steps]]){const b=$('#'+id);if(b){b.classList.toggle('off',!on);b.setAttribute('aria-pressed',on)}}
+  for(const [id,on] of [['f-faav',M.faav],['f-fav',M.favOnly],['f-steps',M.steps],['f-pwr',PWR.map]]){const b=$('#'+id);if(b){b.classList.toggle('off',!on);b.setAttribute('aria-pressed',on)}}
   chipRow($('#f-bc'),BCS.map(([k,l,t])=>[k,BC_SHORT[k],l+'. '+t]),M.bc,M.color==='bc'?bcColor:null);
   chipRow($('#f-thk'),THKS.map((t,k)=>[k,t+' mm']),M.thk,M.color==='thk'?thkColor:null);
   chipRow($('#f-freq'),D.freqs.map((f,i)=>[i,f+' Hz']),M.freqs,M.color==='freq'?freqColor:null);
@@ -866,6 +883,7 @@ function filtered(){
     if(M.favOnly&&!fav)continue;
     if(fav){const x=gx(i),y=gy(i);if(x!=null&&y!=null&&isFinite(x)&&isFinite(y))out.push(i);continue}
     if(!paramPass(i))continue;
+    if(PWR.map&&!pwrOK(i))continue;
     if(!M.steps&&STEP_ROW(i)&&i!==M.sel)continue;
     if(!M.lim.has(C.Q[i]>LIM?1:0))continue;
     if(SPAN[i]<M.spLo-0.5||SPAN[i]>M.spHi+0.5)continue;
@@ -1166,7 +1184,7 @@ function setTop(k,v){TOPS[k]=v;renderWinners()}
 // Verified FAAV wings at the chosen frequency (or all), one row per design key.
 function faavRows(sheet=TOPS.sheet){const out=[],seen=new Set();
   for(let i=0;i<N;i++){if(isCat(i)||EXTRA[i]||FINE(i)||!FAAV(i)||(TOPS.f>=0&&C.f[i]!==TOPS.f)||!GOOD.has(STATUS[C.S[i]])||!(C.T[i]>0)||!(C.Q[i]>0))continue;
-    if(sheet&&SPAN[i]>SHEET+0.5)continue;if(seen.has(C.k[i]))continue;seen.add(C.k[i]);out.push(i)}
+    if(sheet&&SPAN[i]>SHEET+0.5)continue;if(PWR.top&&!pwrOK(i))continue;if(seen.has(C.k[i]))continue;seen.add(C.k[i]);out.push(i)}
   return out}
 const bestUnder=(rows,B)=>{let b=null;for(const i of rows)if(C.Q[i]<=B+1e-9&&(b==null||C.T[i]>C.T[b]))b=i;return b};
 // to-scale outline for any span: scale set by the caller so a group of cards compares
@@ -1179,7 +1197,7 @@ function topCell(i,{title='',best=false,spanMax=700,note=''}={}){const m=D.model
   return `<div class="wcell ${best?'best':''}" ${media?`onclick="openViewer('${id}')" title="Play the Ptera animation"`:''}>
     ${heartBtn(i)}<div class="small" style="font-weight:600;margin-bottom:4px;padding-right:24px;min-height:1em">${title}</div>
     ${wingSVG(i,{spanMax,color:modelColor(m.id)})}
-    <div class="t"><b>${fmt(C.T[i],2)} N</b> at ${fmt(C.Q[i],2)} N·m<br>${Math.round(SPAN[i])} mm half-span ${sheetTag(i)} · St ${fmt(ST[i],2)}${C.W[i]!=null?` · ±${fmt(C.W[i],0)}° twist`:''}${note?`<br>${note}`:''}<br><span class="tiny muted">${esc(studyOf(i))}</span></div>
+    <div class="t"><b>${fmt(C.T[i],2)} N</b> at ${fmt(C.Q[i],2)} N·m · ≤ ${fmt(POWER[i],1)} W<br>${Math.round(SPAN[i])} mm half-span ${sheetTag(i)} · St ${fmt(ST[i],2)}${C.W[i]!=null?` · ±${fmt(C.W[i],0)}° twist`:''}${note?`<br>${note}`:''}<br><span class="tiny muted">${esc(studyOf(i))}</span></div>
     ${media?'<span class="playbtn">▶ animation</span> ':''}${RS(i)&&RS(i).evolution?`<button class="playbtn" onclick="event.stopPropagation();openEvolution(${i})">▶ shape evolution</button> `:''}<button class="playbtn" onclick="event.stopPropagation();showOnMap(${i})">◎ on map</button></div>`}
 // Optimized standouts (Optimized shapes; atlas/refine-top/<run>/) on the Top tab. At each budget and frequency the
 // recommended wing is the best smooth-curve final within budget on the 21 x 12 mesh (refineBest). It is shown when it
@@ -1204,7 +1222,7 @@ function optCell({y,b,row},B,spanMax){const n=(y.numerics&&y.numerics.chord_pane
 function levelsCard(rows,rowsSheet){
   const spanMax=TOPS.sheet?SHEET*1.02:Math.max(SHEET,...LEVELS.map(B=>{const i=bestUnder(rows,B);return i==null?0:SPAN[i]}))*1.02;
   let h=`<div class="card"><h3>Standout designs at each torque budget</h3><p class="small muted" style="max-width:900px">The highest-thrust FAAV wing at or below each torque budget, ${TOPS.f<0?'at whichever frequency gives the most thrust':'at '+topFreqLabel()}${TOPS.sheet?`, within one ${SHEET} mm sheet`:', any span'}; outlines share one scale. Everything is ranked on the 8 × 4 search mesh, the optimized shapes included (sampled at 9 stations, span rescaled to each budget).</p><div class="grid3">`;
-  let prev=null;for(const B of LEVELS){const i=bestUnder(rows,B),o=null;if(i==null)continue;if(i===prev){h+=`<div class="wcell" style="cursor:default"><div class="small" style="font-weight:600">≤ ${B} N·m</div><div class="t">Same wing as the previous budget: nothing verified uses the extra torque yet.</div></div>`;continue}prev=i;const j=SPAN[i]>SHEET+0.5?bestUnder(rowsSheet,B):null;
+  let prev=null;for(const B of LEVELS){const i=bestUnder(rows,B),o=null;if(i==null)continue;if(i===prev){h+=`<div class="wcell" style="cursor:default"><div class="small" style="font-weight:600">≤ ${B} N·m</div><div class="t">Same wing as the previous budget: nothing verified uses the extra torque${PWR.top?` within the ${fmt(pwrLimit(),1)} W power limit`:' yet'}.</div></div>`;continue}prev=i;const j=SPAN[i]>SHEET+0.5?bestUnder(rowsSheet,B):null;
     h+=topCell(i,{title:`≤ ${B} N·m · ${D.freqs[C.f[i]]} Hz${o?' · study pick (8 × 4 mesh)':''}`,best:B===LIM&&!o,spanMax,note:j!=null?`<span class="small">Single sheet: <b>${fmt(C.T[j],2)} N</b> at ${Math.round(SPAN[j])} mm (${fmt(100*(C.T[j]-C.T[i])/C.T[i],1)}%) <button class="playbtn" onclick="event.stopPropagation();showOnMap(${j})">◎</button></span>`:''})}
   h+='</div>';
   // frontier: best thrust against budget, all spans and single sheet
@@ -1402,7 +1420,7 @@ function faavTopHTML(){
   const chip=(on,lab,js)=>`<button class="chip ${on?'':'off'}" aria-pressed="${on}" onclick="${js}">${lab}</button>`;
   let h=`<h2>Top performing wings</h2><p class="lede">Designs worth building for <b>the FAAV wing</b>: a 0.5 mm carbon sheet pivoting on a stiff leading edge (chordwise model, no rod), 200 mm root, verified results only. Frequency is easy to change on the robot, so every frequency is pooled by default and each wing is shown at the one it was solved at; pick one to narrow the view. Other materials and earlier studies are at the bottom.</p>
    <div class="chips" style="margin:0 0 6px">${fs.map(f=>chip(f===TOPS.f,f<0?'All frequencies':D.freqs[f]+' Hz',`setTop('f',${f})`)).join('')}</div>
-   <div class="chips" style="margin:0 0 10px">${chip(TOPS.sheet,`One sheet (≤ ${SHEET} mm)`,"setTop('sheet',true)")}${chip(!TOPS.sheet,'Any span (joined sheet)',"setTop('sheet',false)")}</div>`;
+   <div class="chips" style="margin:0 0 10px">${chip(TOPS.sheet,`One sheet (≤ ${SHEET} mm)`,"setTop('sheet',true)")}${chip(!TOPS.sheet,'Any span (joined sheet)',"setTop('sheet',false)")}</div>${pwrBar()}`;
   if(!rows.length)return h+`<div class="card"><p>No verified FAAV wings at ${topFreqLabel()}.</p></div>`;
   h+=levelsCard(TOPS.sheet?rowsSheet:rows,rowsSheet)+sliceCard(allRows)
     +strouhalCard(i=>FAAV(i)&&!EXTRA[i]&&!FINE(i)&&(!TOPS.sheet||SPAN[i]<=SHEET+0.5),`for the FAAV build${TOPS.sheet?` within one ${SHEET} mm sheet`:', any span'}, at every frequency simulated`)
