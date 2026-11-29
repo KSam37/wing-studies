@@ -104,16 +104,21 @@ def effective_span_mm(c: dict) -> float:
     return c["half_span_mm"] * (n - 1) / (len(ch) - 1)
 
 
-def pick_seeds(cases: list[dict], levels=LEVELS, sheet_only: bool = False, freq: float = 1.0, free_span: bool = False) -> list[dict]:
+def pick_seeds(cases: list[dict], levels=LEVELS, sheet_only: bool = False, freq: float = 1.0, free_span: bool = False,
+               top: int = 1, exclude=()) -> list[dict]:
     """Standouts per budget. With ``free_span``, a budget whose best wing already fits one sheet also gets an
     'any' seed from that wing, searched without the 400 mm cap, so every budget has a free-span search.
-    Any root chord: the search holds each wing's own root fixed."""
+    ``top`` > 1 also seeds the next-best single-sheet wings; ``exclude`` drops wings whose key starts with any
+    of these prefixes (e.g. seeds that failed on the finer mesh). Any root chord: the search holds each wing's
+    own root fixed."""
     seeds = []
     for B in levels:
-        ok = [c for c in cases if c["torque_Nm"] <= B]
+        ok = [c for c in cases if c["torque_Nm"] <= B and not any(c["key"].startswith(x) for x in exclude)]
         best = max(ok, key=lambda c: c["thrust_N"], default=None)
-        sheet = max((c for c in ok if effective_span_mm(c) <= SHEET_M * 1000 + 0.5), key=lambda c: c["thrust_N"], default=None)
+        sheets = sorted((c for c in ok if effective_span_mm(c) <= SHEET_M * 1000 + 0.5), key=lambda c: -c["thrust_N"])
+        sheet = sheets[0] if sheets else None
         pairs = ((sheet, True),) if sheet_only else ((best, best is not None and effective_span_mm(best) <= SHEET_M * 1000 + 0.5), (sheet, True))
+        pairs = pairs + tuple((c, True) for c in sheets[1:top])
         if free_span and not sheet_only and best is not None and pairs[0][1]:
             pairs = pairs + ((best, False),)
         for c, single in pairs:
@@ -393,6 +398,8 @@ def main(argv=None) -> int:
     ap.add_argument("--pool-freqs", type=float, nargs="+", help="pick seeds over these frequencies together (with --atlas / --extra-cases)")
     ap.add_argument("--extra-cases", type=Path, nargs="*", default=[], help="8 x 4 result files to also pick seeds from (freq_explore, frequency_sweep --mesh 8 4)")
     ap.add_argument("--out", type=Path, default=OUT)
+    ap.add_argument("--top", type=int, default=1, help="seed this many of the best single-sheet wings per budget (default 1)")
+    ap.add_argument("--exclude", nargs="*", default=[], help="skip seed wings whose key starts with any of these prefixes")
     ap.add_argument("--dry", action="store_true", help="list the seeds and the first round's size, solve nothing")
     a = ap.parse_args(argv)
     if a.gif:
@@ -412,7 +419,7 @@ def main(argv=None) -> int:
             if a.extra_cases:
                 have = {c["key"] for c in cases}
                 cases += [c for c in extra_cases(a.extra_cases, fq) if c["key"] not in have]
-        seeds = pick_seeds(cases, a.levels, a.sheet_only, a.freq, a.free_span)
+        seeds = pick_seeds(cases, a.levels, a.sheet_only, a.freq, a.free_span, a.top, a.exclude)
     if not seeds:
         print("no verified FAAV wings to start from")
         return 1
