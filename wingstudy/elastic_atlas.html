@@ -1105,10 +1105,24 @@ function selectDesign(i){
   if(EXTRA[i]){const e=EXTRA[i],em=e.result.media;$('#detail').innerHTML=`<h3>${esc(m.label)} · ${D.freqs[C.f[i]]} Hz</h3>${rowSVG(i,{labels:true})}<div style="margin:10px 0">${em&&em.poster?posterButton(em,`${e.kind==='spanwise'?'Spanwise + chordwise':'Chordwise only'} · ${esc(e.pair.source.material_label||'')} · ${D.freqs[C.f[i]]} Hz`,info)+` <button class="iconbtn" data-span-pair="${esc(e.pair.source.key)}">▶ Compare both models side by side</button>`:'<p class="tiny muted">No animation rendered for this matched pair.</p>'}</div>${info}<p class="small muted">Matched result; peak torque is fluid root moment. Tip span travel: ${fmt(e.result.tip_bend_amplitude_m==null?null:1000*e.result.tip_bend_amplitude_m,1)} mm. Numerical verification does not establish physical accuracy.</p><button class="iconbtn" onclick="go('span')">Compare models</button> ${basketButton(i)}`;return}
   $('#detail').innerHTML=`<h3>${configName(i)}</h3>${w?`<p class="small" style="margin-top:-2px">Top performer: ${D.studies[C.s[i]].label}, ${w.freq} Hz, best ≤ ${LIM} N·m.</p>`:''}
     ${outlineSVG(designOutline(i),{w:320,h:118,color:col,labels:true})}
-    <div style="margin:8px 0 0">${favButton(i)} ${basketButton(i)}</div>
+    <div style="margin:8px 0 0">${favButton(i)} ${basketButton(i)} <button class="iconbtn" style="width:auto;padding:0 10px" onclick="cutSVG(${i})" title="Half-wing outline at 1:1 in mm, one closed path, for water-jet or laser cutting">⤓ Cut file (SVG)</button></div>
     ${groupCard(i)}
     <div style="margin:10px 0">${media?posterButton(media,`${m.label} · ${D.freqs[C.f[i]]} Hz · ${D.studies[C.s[i]].short}`,info):(C.src[i]&8?'<p class="tiny muted">No animation rendered for this design. It was solved by the fine-mesh refinement; rerunning it reuses the cached solves:<br><code>python -m wingstudy.refine_top --from atlas/refine-top.json --chord-panels 12 --curve 6 --out outputs/refine-top-curve</code></p>':C.src[i]&4?'<p class="tiny muted">No animation rendered for this design. The study re-solves from its spec (cached cases are reused):<br><code>python -m wingstudy run '+esc(D.studies[C.s[i]].id)+'</code></p>':'<p class="tiny muted">No animation rendered for this design. It can be re-solved from its key:<br><code>python -m wingstudy campaign replay outputs/elastic/campaigns/'+D.studies[C.s[i]].id+' '+C.k[i]+'</code></p>')}</div>${info}`;
 }
+// Cut file for the water jet: the half-wing outline at 1:1 in mm, one closed path, no fill. Leading edge straight
+// along the top (the rod line), root edge on the left. The other wing is the same outline mirrored.
+function cutSVG(i){const pts=designOutline(i);if(!pts.length)return;const M=10,span=pts[pts.length-1][0],cmax=Math.max(...pts.map(p=>p[1]));
+  const f=v=>(Math.round(v*1000)/1000).toString(),xy=[[0,0],[span,0],...pts.slice().reverse().map(p=>[p[0],p[1]])];
+  const W=span+2*M,H=cmax+2*M,d='M'+xy.map(([x,y])=>f(x+M)+','+f(y+M)).join(' L')+' Z';
+  const t=`${configName(i)}, ${D.freqs[C.f[i]]} Hz, ${fmt(C.T[i],3)} N at ${fmt(C.Q[i],3)} N·m, half-span ${Math.round(SPAN[i])} mm, key ${C.k[i]}`;
+  const svg=`<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="${f(W)}mm" height="${f(H)}mm" viewBox="0 0 ${f(W)} ${f(H)}">
+<title>${esc(t)}. Half-wing, 1:1 mm, straight leading edge on top, root on the left; mirror for the other wing.</title>
+<path d="${d}" fill="none" stroke="#000" stroke-width="0.1"/>
+</svg>
+`;
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}));
+  a.download=`wing-${C.k[i].slice(0,8)}-${D.freqs[C.f[i]]}Hz-${Math.round(SPAN[i])}mm.svg`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
 function downloadCSV(){
   const head=['study','plate','leading_edge_bc','freq_hz','status','thrust_N','peak_torque_Nm','tip_twist_deg','half_span_mm','strouhal','area_cm2','c1_mm','c2_mm','c3_mm','c4_mm','c5_mm','c6_mm','c7_mm','c8_mm','source','key'];
   const rows=VIS.map(i=>[D.studies[C.s[i]].id,D.models[C.m[i]].id,'"'+BCS[BC_OF[C.m[i]]][1]+'"',D.freqs[C.f[i]],STATUS[C.S[i]],C.T[i],C.Q[i],C.W[i]??'',Math.round(SPAN[i]),ST[i].toFixed(3),isFinite(AREA[i])?AREA[i].toFixed(1):'',...(isCat(i)?Array(8).fill(''):chordsOf(i)),isCat(i)?'catalog #'+CAT.number[i-CAT0]:(C.src[i]&1?'search':'')+(C.src[i]&2?' map':''),C.k[i]].join(','));
