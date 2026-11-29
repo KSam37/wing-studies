@@ -109,7 +109,7 @@ def thin_mm(ch, span, c0=30.0):
 
 def _optimized(key8: str, out: Path):
     import glob
-    for path, stage in [(p, "stage 2 (smooth curve, 21 x 12)") for p in sorted(glob.glob(str(S.ROOT / "atlas" / "refine-top" / "*" / "stage2.json")))] +                        [(out / "stage2" / "summary.json", "stage 2 (smooth curve, 21 x 12)"), (out / "stage1" / "summary.json", "stage 1 only (21 x 4); stage 2 running")]:
+    for path, stage in [(p, "stage 2 (smooth curve, 21 x 12)") for p in sorted(glob.glob(str(S.ROOT / "atlas" / "refine-top" / "*" / "stage2.json")))] +                        [(p, "stage 2 (smooth curve, 21 x 12)") for p in sorted(out.glob("stage2*/summary.json"))] +                        [(p, "stage 1 only (21 x 4); stage 2 running") for p in sorted(out.glob("stage1*/summary.json"))]:
         if not Path(path).exists():
             continue
         for x in S.read_json(path)["seeds"]:
