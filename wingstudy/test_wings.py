@@ -14,13 +14,14 @@ Each outline is then solved at every frequency with its half-span rescaled until
 span). Every shape is thereby compared at the same torque, so a shape's thrust at f is what that outline gives if
 cut to the span that loads the motor to B at f. Cached in OUT/cache.jsonl; OUT/results.json has one entry per shape.
 
-``--pick`` (after a run) applies the selection rules below and writes atlas/test-wings.json for the Top tab. Eligible:
-solved within the budget at every frequency, and at 1 Hz reaching 0.95 B to B within one sheet (the build is sized to
-B at 1 Hz). Share = thrust / best thrust in the pool at that frequency.
-  top      highest worst-case share over the frequencies;
-  middle   1 Hz thrust closest to halfway between the top and poor picks (evenly spaced thrust at the sizing
-           frequency), the more consistent share (lower standard deviation) breaking near-ties within 0.02 N;
+``--pick`` (after a run) applies the selection rules below and writes atlas/test-wings.json for the Top tab. The
+build is sized to B at 1 Hz and judged there. Eligible: at 1 Hz, reaches 0.95 B to B within one sheet.
+  top      highest 1 Hz thrust; among wings within 1 % of it, the shortest half-span;
+  middle   1 Hz thrust closest to halfway between the top and poor picks (evenly spaced thrust); near-ties within
+           0.02 N go to the shorter half-span;
   poor     lowest 1 Hz thrust.
+Share = thrust / best thrust in the pool at each frequency, shown for information (None where the wing does not
+solve within the budget at that frequency).
 Each pick's fine-mesh optimization (refine_top stage 1 then the stage 2 smooth-curve fit, 1 Hz, budget B) is read from
 atlas/refine-top/*/stage2.json or OUT/stage2 (OUT/stage1 while stage 2 runs).
 """
@@ -117,7 +118,7 @@ def _optimized(key8: str, out: Path):
                 z = x["final"]
                 return {"stage": stage, "thrust": z["thrust"], "torque": z["torque"], "tip_twist": z.get("tip_twist"),
                         "half_span_mm": round(1000 * z["span"], 1), "chords_mm": [round(c, 2) for c in x["final_chords_mm"]],
-                        "summary": str(Path(path).relative_to(S.ROOT)).replace("\\", "/")}
+                        "run": Path(path).parent.name}
     return None
 
 
@@ -129,20 +130,21 @@ def pick(out: Path, budget: float) -> dict:
     ok = lambda p: p["thrust"] is not None and p["torque"] <= budget + 1e-6
     best = {f: max(pt(w, f)["thrust"] for w in R["shapes"] if ok(pt(w, f))) for f in F}
     full = [w for w in R["shapes"] if all(ok(pt(w, f)) for f in F)]
-    el = [w for w in full if pt(w, 1.0)["torque"] >= 0.95 * budget]
-    share = {w["id"]: [pt(w, f)["thrust"] / best[f] for f in F] for w in el}
-    sd = lambda r: (sum((x - sum(r) / len(r)) ** 2 for x in r) / len(r)) ** 0.5
+    el = [w for w in R["shapes"] if ok(pt(w, 1.0)) and pt(w, 1.0)["torque"] >= 0.95 * budget]
+    share = {w["id"]: [pt(w, f)["thrust"] / best[f] if ok(pt(w, f)) else None for f in F] for w in el}
     pop = sorted(c["thrust_N"] for c in candidates([1.0]) if RT.effective_span_mm(c) <= SHEET_M * 1000 + 0.5
                  and 0.9 * budget < c["torque_Nm"] <= budget)
     med = pop[len(pop) // 2]
     T1 = lambda w: pt(w, 1.0)["thrust"]
-    top = max(el, key=lambda w: min(share[w["id"]]))
+    S1 = lambda w: pt(w, 1.0)["half_span_mm"]
+    t1 = max(T1(w) for w in el)
+    top = min((w for w in el if T1(w) >= 0.99 * t1), key=lambda w: (S1(w), -T1(w)))
     poor = min(el, key=T1)
     mid = (T1(top) + T1(poor)) / 2
     d0 = min(abs(T1(w) - mid) for w in el)
-    middle = min((w for w in el if abs(T1(w) - mid) <= d0 + 0.02), key=lambda w: sd(share[w["id"]]))
-    rules = {"top": "highest worst-case share of the best thrust over 0.75 to 2 Hz",
-             "middle": f"1 Hz thrust closest to halfway between top and poor ({mid:.2f} N), most consistent share",
+    middle = min((w for w in el if abs(T1(w) - mid) <= d0 + 0.02), key=lambda w: (S1(w), abs(T1(w) - mid)))
+    rules = {"top": "highest 1 Hz thrust; within 1 % of it, the shortest half-span",
+             "middle": f"1 Hz thrust closest to halfway between top and poor ({mid:.2f} N); near-ties to the shorter span",
              "poor": "lowest 1 Hz thrust of the eligible wings"}
     picks = []
     for role, w in (("top", top), ("middle", middle), ("poor", poor)):
@@ -150,7 +152,7 @@ def pick(out: Path, budget: float) -> dict:
         picks.append({"role": role, "id": w["id"], "key": w["key"], "study": w["study"], "rule": rules[role],
                       "chords_mm": w["chords_mm"], "half_span_mm": p1["half_span_mm"], "thrust": p1["thrust"], "torque": p1["torque"],
                       "tip_twist": p1["tip_twist"], "percentile": round(100 * sum(x < p1["thrust"] for x in pop) / len(pop)),
-                      "share": [round(x, 3) for x in share[w["id"]]], "thin_mm": round(thin_mm(w["chords_mm"], p1["half_span_mm"])),
+                      "share": [None if x is None else round(x, 3) for x in share[w["id"]]], "thin_mm": round(thin_mm(w["chords_mm"], p1["half_span_mm"])),
                       "optimized": _optimized(w["id"], out)})
 
     def spear(a, b):
@@ -158,7 +160,7 @@ def pick(out: Path, budget: float) -> dict:
         ra, rb, m = rk(a), rk(b), (len(a) - 1) / 2
         return sum((ra[i] - m) * (rb[i] - m) for i in range(len(a))) / sum((ra[i] - m) ** 2 for i in range(len(a)))
     rho = {f"{f:g}": round(spear([pt(w, 1.0)["thrust"] for w in full], [pt(w, f)["thrust"] for w in full]), 2) for f in F}
-    return {"budget_Nm": budget, "freqs": F, "sized_at_hz": 1.0, "mesh": R["mesh"], "pool": len(R["shapes"]), "solved_everywhere": len(full),
+    return {"budget_Nm": budget, "freqs": F, "sized_at_hz": 1.0, "focus": "1 Hz", "mesh": R["mesh"], "pool": len(R["shapes"]), "solved_everywhere": len(full),
             "eligible": len(el), "population": len(pop), "population_median": med, "best": [best[f] for f in F], "rank_corr_vs_1hz": rho,
             "updated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "picks": picks}
 
