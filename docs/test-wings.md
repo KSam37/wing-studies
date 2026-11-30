@@ -18,7 +18,7 @@ Reproduce: `python -m wingstudy.test_wings` (the sweep, about 40 minutes on 21 w
 | Middle | 1 Hz thrust closest to halfway between top and poor (2.56 N); near-ties within 0.02 N go to the shorter span | 3530339b | 2.57 N, 342 mm, 68th percentile |
 | Poor | Lowest 1 Hz thrust of the eligible wings | 7dac0faa | 2.22 N, 336 mm, 9th percentile |
 
-Percentiles are within the one-sheet FAAV wings at 0.9–1 N·m and 1 Hz on 8 × 4. The Top tab also shows each wing's share of the best thrust at the other frequencies, for information. The top wing does not solve within 1 N·m at 1.25 or 1.5 Hz, where it twists past the torsion model's 80° limit.
+Percentiles are within the one-sheet FAAV wings at 0.9–1 N·m and 1 Hz on 8 × 4. The Top tab also shows each wing's share of the best thrust at the other frequencies, for information. The top wing cannot be resized to 1 N·m at 1.25 or 1.5 Hz. At its own 400 mm span on 8 × 4 it gives 3.63 N at 1.025 N·m (±68° tip twist) at 1.25 Hz and 4.18 N at 1.029 N·m (±73°) at 1.5 Hz; the same solve reproduces its 1 Hz pick exactly (2.893 N at 1.000 N·m). The table shows these in place of a share (`python -m wingstudy.test_wings --fill-gaps`).
 
 ## Is the best 1 Hz wing also best at 2 Hz?
 

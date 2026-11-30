@@ -170,6 +170,7 @@ def pick(out: Path, budget: float) -> dict:
                       "tip_twist": p1["tip_twist"], "percentile": round(100 * sum(x < p1["thrust"] for x in pop) / len(pop)),
                       "share": [None if x is None else round(x, 3) for x in share[w["id"]]], "thin_mm": round(thin_mm(w["chords_mm"], p1["half_span_mm"])),
                       "optimized": _optimized(w["id"], out)})
+    gaps(out, picks, F)
 
     def spear(a, b):
         rk = lambda v: {i: j for j, i in enumerate(sorted(range(len(v)), key=lambda i: v[i]))}
@@ -179,6 +180,41 @@ def pick(out: Path, budget: float) -> dict:
     return {"budget_Nm": budget, "freqs": F, "sized_at_hz": 1.0, "focus": "1 Hz", "mesh": R["mesh"], "pool": len(R["shapes"]), "solved_everywhere": len(full),
             "eligible": len(el), "population": len(pop), "population_median": med, "best": [best[f] for f in F], "rank_corr_vs_1hz": rho,
             "updated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "picks": picks}
+
+
+def gaps(out: Path, picks: list, F: list, workers: int = 0) -> None:
+    """Where a pick has no share (it does not solve within the budget when resized at that frequency), solve its 8 x 4
+    outline at its own 1 Hz half-span instead, chordwise on 8 x 4, and attach the result as pick["at_span"][freq].
+    With workers = 0 only cached solves are attached (OUT/gap-cache.jsonl); ``--fill-gaps`` solves the rest. 1 Hz is
+    solved too, as a check that this reproduces the pick.
+    """
+    from .elastic_campaign import _evaluate
+    cache_path, cache = out / "gap-cache.jsonl", {}
+    if cache_path.exists():
+        for line in cache_path.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                r = json.loads(line)
+                cache[r["key"]] = r
+    jobs = []
+    for x in picks:
+        fs = [f for f, v in zip(F, x["share"]) if v is None]
+        for f in ([1.0] if fs else []) + fs:
+            jobs.append((x, f, _sweep_task({"chords_mm": x["chords_mm"], "half_span_mm": x["half_span_mm"]}, f, "chordwise", "8x4")))
+    todo = [t for *_, t in jobs if t["key"] not in cache]
+    if todo and workers > 0:
+        keep = ("key", "status", "thrust", "torque", "tip_twist", "spread_pct", "dt", "elapsed", "error")
+        with ProcessPoolExecutor(max_workers=min(workers, len(todo))) as pool, cache_path.open("a", encoding="utf-8") as fh:
+            for r in pool.map(_evaluate, todo):
+                r = {k: v for k, v in r.items() if k in keep}
+                cache[r["key"]] = r
+                fh.write(json.dumps(r) + "\n")
+                print(f"  {r['key'][:10]} {r['status']} {r.get('thrust')} N at {r.get('torque')} N·m, twist {r.get('tip_twist')}")
+    for x, f, t in jobs:
+        r = cache.get(t["key"])
+        if r:
+            x.setdefault("at_span", {})[f"{f:g}"] = {"half_span_mm": x["half_span_mm"], "status": r["status"],
+                                                      "thrust": r.get("thrust"), "torque": r.get("torque"),
+                                                      "tip_twist": r.get("tip_twist")}
 
 
 CURVE = 6
@@ -274,7 +310,7 @@ def _sweep_task(design: dict, f: float, structure: str, mesh: str) -> dict:
     from .studies.run import SPANWISE_OPTIONS, TEMPLATE_CASE
     import numpy as np
     ch = design["chords_mm"]
-    if mesh == "8x4" and len(ch) != 9:                        # a 22-station final outline, read at the atlas's 9 stations
+    if mesh == "8x4" and len(ch) > 9:                         # a 22-station final outline, read at the atlas's 9 stations
         ch = [round(float(np.interp(j / 8, np.linspace(0, 1, len(ch)), ch)), 3) for j in range(9)]
     sp, cp = (8, 4) if mesh == "8x4" else (21, 12)
     t = {"level": "t0.50" if structure == "chordwise" else "t0.50r", "freq": f, "chords": [round(c / 1000, 6) for c in ch],
@@ -485,6 +521,7 @@ def main(argv=None) -> int:
                     "down or up, whichever is closer to --target N·m on 21 x 12")
     ap.add_argument("--target", type=float, help="with --round-span: torque to match (default: the top wing's final torque)")
     ap.add_argument("--sweep", action="store_true", help="solve every pick's final design at each frequency, both models and meshes")
+    ap.add_argument("--fill-gaps", action="store_true", help="solve each pick at its own half-span where it has no share, then --pick")
     ap.add_argument("--cut", action="store_true", help="write each pick's final outline as SVG, DXF and STEP (0.5 mm solid) to docs/cut-files/")
     a = ap.parse_args(argv)
     if a.smooth:
@@ -496,6 +533,10 @@ def main(argv=None) -> int:
     if a.cut:
         cut_files()
         return 0
+    if a.fill_gaps:
+        P = S.read_json(S.ROOT / "atlas" / "test-wings.json")
+        gaps(a.out, P["picks"], P["freqs"], a.workers)
+        a.pick = True
     if a.pick:
         P = pick(a.out, a.budget)
         S.write_json(S.ROOT / "atlas" / "test-wings.json", P)
