@@ -15,7 +15,7 @@
   "21x12": "21 x 12 panels"
  },
  "steps": "50 steps per cycle, 4 cycles, time step halved up to twice until verified",
- "updated": "2026-11-30T14:28:36Z",
+ "updated": "2026-11-30T14:48:26Z",
  "rows": [
   {
    "role": "top",
@@ -24,7 +24,7 @@
    "structure": "chordwise",
    "mesh": "8x4",
    "freq": 0.75,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     187.65,
@@ -49,9 +49,9 @@
     15.29,
     10.0
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 2.011456758710932,
+   "torque": 0.9306553781945466,
+   "tip_twist": 46.14803809954621,
    "half_span_mm": 400.0
   },
   {
@@ -61,7 +61,7 @@
    "structure": "chordwise",
    "mesh": "8x4",
    "freq": 1.0,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     187.65,
@@ -86,9 +86,9 @@
     15.29,
     10.0
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 2.907853518714175,
+   "torque": 1.012851134513048,
+   "tip_twist": 58.673116417197264,
    "half_span_mm": 400.0
   },
   {
@@ -98,7 +98,7 @@
    "structure": "chordwise",
    "mesh": "8x4",
    "freq": 1.25,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     187.65,
@@ -123,9 +123,9 @@
     15.29,
     10.0
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 3.6370696463214416,
+   "torque": 1.037848106201169,
+   "tip_twist": 67.27329031668215,
    "half_span_mm": 400.0
   },
   {
@@ -135,7 +135,7 @@
    "structure": "chordwise",
    "mesh": "8x4",
    "freq": 1.5,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     187.65,
@@ -160,9 +160,9 @@
     15.29,
     10.0
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 4.185530922166896,
+   "torque": 1.0413381080789283,
+   "tip_twist": 72.78669059464595,
    "half_span_mm": 400.0
   },
   {
@@ -172,7 +172,7 @@
    "structure": "chordwise",
    "mesh": "8x4",
    "freq": 2.0,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     187.65,
@@ -197,9 +197,9 @@
     15.29,
     10.0
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 4.968104435269511,
+   "torque": 1.0549451824288467,
+   "tip_twist": 78.8745814290017,
    "half_span_mm": 400.0
   },
   {
@@ -209,7 +209,7 @@
    "structure": "chordwise",
    "mesh": "21x12",
    "freq": 0.75,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     187.65,
@@ -234,9 +234,9 @@
     15.29,
     10.0
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 2.147402419141515,
+   "torque": 1.009039434139596,
+   "tip_twist": 41.84683494621212,
    "half_span_mm": 400.0
   },
   {
@@ -246,7 +246,7 @@
    "structure": "chordwise",
    "mesh": "21x12",
    "freq": 1.0,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     187.65,
@@ -271,9 +271,9 @@
     15.29,
     10.0
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 3.2213994005583246,
+   "torque": 1.1381511015823187,
+   "tip_twist": 54.20719987471668,
    "half_span_mm": 400.0
   },
   {
@@ -283,7 +283,7 @@
    "structure": "chordwise",
    "mesh": "21x12",
    "freq": 1.25,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     187.65,
@@ -308,9 +308,9 @@
     15.29,
     10.0
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 4.206888088030395,
+   "torque": 1.2217197580013661,
+   "tip_twist": 63.34776119512589,
    "half_span_mm": 400.0
   },
   {
@@ -320,7 +320,7 @@
    "structure": "chordwise",
    "mesh": "21x12",
    "freq": 1.5,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     187.65,
@@ -345,9 +345,9 @@
     15.29,
     10.0
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 5.059667757743833,
+   "torque": 1.2945810841388232,
+   "tip_twist": 69.69824367122209,
    "half_span_mm": 400.0
   },
   {
@@ -357,7 +357,7 @@
    "structure": "chordwise",
    "mesh": "21x12",
    "freq": 2.0,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     187.65,
@@ -382,9 +382,9 @@
     15.29,
     10.0
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 6.125874570702823,
+   "torque": 1.3221127749239014,
+   "tip_twist": 76.51837215295532,
    "half_span_mm": 400.0
   },
   {
@@ -394,7 +394,7 @@
    "structure": "spanwise",
    "mesh": "8x4",
    "freq": 0.75,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     187.65,
@@ -419,9 +419,9 @@
     15.29,
     10.0
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 3.5734666574388294,
+   "torque": 2.2380559681146357,
+   "tip_twist": 0.0695117539128633,
    "half_span_mm": 400.0
   },
   {
@@ -431,7 +431,7 @@
    "structure": "spanwise",
    "mesh": "8x4",
    "freq": 1.0,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     187.65,
@@ -456,9 +456,9 @@
     15.29,
     10.0
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 6.114613240203148,
+   "torque": 3.2329804119838226,
+   "tip_twist": 0.11095176306807061,
    "half_span_mm": 400.0
   },
   {
@@ -468,7 +468,7 @@
    "structure": "spanwise",
    "mesh": "8x4",
    "freq": 1.25,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     187.65,
@@ -493,9 +493,9 @@
     15.29,
     10.0
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 9.161141592636792,
+   "torque": 4.353248302731491,
+   "tip_twist": 0.15700879689085961,
    "half_span_mm": 400.0
   },
   {
@@ -505,7 +505,7 @@
    "structure": "spanwise",
    "mesh": "8x4",
    "freq": 1.5,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     187.65,
@@ -530,9 +530,9 @@
     15.29,
     10.0
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 12.541927728761982,
+   "torque": 5.526244182405605,
+   "tip_twist": 0.20540730548871686,
    "half_span_mm": 400.0
   },
   {
@@ -542,7 +542,7 @@
    "structure": "spanwise",
    "mesh": "8x4",
    "freq": 2.0,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     187.65,
@@ -567,9 +567,9 @@
     15.29,
     10.0
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 19.50950947537069,
+   "torque": 7.902057588111051,
+   "tip_twist": 0.2953093778780357,
    "half_span_mm": 400.0
   },
   {
@@ -579,7 +579,7 @@
    "structure": "spanwise",
    "mesh": "21x12",
    "freq": 0.75,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     187.65,
@@ -604,9 +604,9 @@
     15.29,
     10.0
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 3.4813469509605577,
+   "torque": 2.2126192621332117,
+   "tip_twist": 0.09259666499138416,
    "half_span_mm": 400.0
   },
   {
@@ -616,7 +616,7 @@
    "structure": "spanwise",
    "mesh": "21x12",
    "freq": 1.0,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     187.65,
@@ -641,9 +641,9 @@
     15.29,
     10.0
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 5.9605086959992,
+   "torque": 3.2084201648046538,
+   "tip_twist": 0.1640185907089055,
    "half_span_mm": 400.0
   },
   {
@@ -653,7 +653,7 @@
    "structure": "spanwise",
    "mesh": "21x12",
    "freq": 1.25,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     187.65,
@@ -678,9 +678,9 @@
     15.29,
     10.0
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 8.93161986473069,
+   "torque": 4.325841230331928,
+   "tip_twist": 0.2474803985046844,
    "half_span_mm": 400.0
   },
   {
@@ -690,7 +690,7 @@
    "structure": "spanwise",
    "mesh": "21x12",
    "freq": 1.5,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     187.65,
@@ -715,9 +715,9 @@
     15.29,
     10.0
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 12.225006396688354,
+   "torque": 5.501519788606152,
+   "tip_twist": 0.3381781269769815,
    "half_span_mm": 400.0
   },
   {
@@ -727,7 +727,7 @@
    "structure": "spanwise",
    "mesh": "21x12",
    "freq": 2.0,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     187.65,
@@ -752,9 +752,9 @@
     15.29,
     10.0
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 19.003375391216384,
+   "torque": 7.892991028025417,
+   "tip_twist": 0.5085156628710559,
    "half_span_mm": 400.0
   },
   {
@@ -764,7 +764,7 @@
    "structure": "chordwise",
    "mesh": "8x4",
    "freq": 0.75,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     193.41,
@@ -789,9 +789,9 @@
     15.94,
     13.7
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 1.7527438497466596,
+   "torque": 0.8901768947194099,
+   "tip_twist": 35.465486456385676,
    "half_span_mm": 350.0
   },
   {
@@ -801,7 +801,7 @@
    "structure": "chordwise",
    "mesh": "8x4",
    "freq": 1.0,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     193.41,
@@ -826,9 +826,9 @@
     15.94,
     13.7
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 2.6888071861627147,
+   "torque": 1.037670883414022,
+   "tip_twist": 47.69488141419891,
    "half_span_mm": 350.0
   },
   {
@@ -838,7 +838,7 @@
    "structure": "chordwise",
    "mesh": "8x4",
    "freq": 1.25,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     193.41,
@@ -863,9 +863,9 @@
     15.94,
     13.7
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 3.3117897400303695,
+   "torque": 1.0427320693132827,
+   "tip_twist": 59.74883303837799,
    "half_span_mm": 350.0
   },
   {
@@ -875,7 +875,7 @@
    "structure": "chordwise",
    "mesh": "8x4",
    "freq": 1.5,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     193.41,
@@ -900,9 +900,9 @@
     15.94,
     13.7
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 3.858981719490875,
+   "torque": 1.0495518575331355,
+   "tip_twist": 67.14418273749467,
    "half_span_mm": 350.0
   },
   {
@@ -912,7 +912,7 @@
    "structure": "chordwise",
    "mesh": "8x4",
    "freq": 2.0,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     193.41,
@@ -937,9 +937,9 @@
     15.94,
     13.7
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 4.706273215502941,
+   "torque": 1.0770345168306181,
+   "tip_twist": 74.96077366649249,
    "half_span_mm": 350.0
   },
   {
@@ -949,7 +949,7 @@
    "structure": "chordwise",
    "mesh": "21x12",
    "freq": 0.75,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     193.41,
@@ -974,9 +974,9 @@
     15.94,
     13.7
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 1.8287903965254153,
+   "torque": 0.9545377696669373,
+   "tip_twist": 30.698164482305252,
    "half_span_mm": 350.0
   },
   {
@@ -986,7 +986,7 @@
    "structure": "chordwise",
    "mesh": "21x12",
    "freq": 1.0,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     193.41,
@@ -1011,9 +1011,9 @@
     15.94,
     13.7
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 2.911670392021267,
+   "torque": 1.1554149043510298,
+   "tip_twist": 42.04256378462513,
    "half_span_mm": 350.0
   },
   {
@@ -1023,7 +1023,7 @@
    "structure": "chordwise",
    "mesh": "21x12",
    "freq": 1.25,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     193.41,
@@ -1048,9 +1048,9 @@
     15.94,
     13.7
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 3.9930367025945057,
+   "torque": 1.3089840925320726,
+   "tip_twist": 54.71116146425889,
    "half_span_mm": 350.0
   },
   {
@@ -1060,7 +1060,7 @@
    "structure": "chordwise",
    "mesh": "21x12",
    "freq": 1.5,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     193.41,
@@ -1085,9 +1085,9 @@
     15.94,
     13.7
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 4.7287000236095595,
+   "torque": 1.310811131928656,
+   "tip_twist": 61.792539110559645,
    "half_span_mm": 350.0
   },
   {
@@ -1097,7 +1097,7 @@
    "structure": "chordwise",
    "mesh": "21x12",
    "freq": 2.0,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     193.41,
@@ -1122,9 +1122,9 @@
     15.94,
     13.7
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 6.050442978549032,
+   "torque": 1.4046782513142007,
+   "tip_twist": 72.2268121657344,
    "half_span_mm": 350.0
   },
   {
@@ -1134,7 +1134,7 @@
    "structure": "spanwise",
    "mesh": "8x4",
    "freq": 0.75,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     193.41,
@@ -1159,9 +1159,9 @@
     15.94,
     13.7
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 2.591521188034701,
+   "torque": 1.662977912933245,
+   "tip_twist": 0.08315817676160453,
    "half_span_mm": 350.0
   },
   {
@@ -1171,7 +1171,7 @@
    "structure": "spanwise",
    "mesh": "8x4",
    "freq": 1.0,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     193.41,
@@ -1196,9 +1196,9 @@
     15.94,
     13.7
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 4.529102840483185,
+   "torque": 2.4412160518548474,
+   "tip_twist": 0.1373382323981414,
    "half_span_mm": 350.0
   },
   {
@@ -1208,7 +1208,7 @@
    "structure": "spanwise",
    "mesh": "8x4",
    "freq": 1.25,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     193.41,
@@ -1233,9 +1233,9 @@
     15.94,
     13.7
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 6.971991335995248,
+   "torque": 3.347686382584794,
+   "tip_twist": 0.20280681358720493,
    "half_span_mm": 350.0
   },
   {
@@ -1245,7 +1245,7 @@
    "structure": "spanwise",
    "mesh": "8x4",
    "freq": 1.5,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     193.41,
@@ -1270,9 +1270,9 @@
     15.94,
     13.7
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 9.851318014663835,
+   "torque": 4.3551548257848625,
+   "tip_twist": 0.275278796916005,
    "half_span_mm": 350.0
   },
   {
@@ -1282,7 +1282,7 @@
    "structure": "spanwise",
    "mesh": "8x4",
    "freq": 2.0,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     193.41,
@@ -1307,9 +1307,9 @@
     15.94,
     13.7
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 16.431123253009464,
+   "torque": 6.5406533383670045,
+   "tip_twist": 0.43255716771299857,
    "half_span_mm": 350.0
   },
   {
@@ -1319,7 +1319,7 @@
    "structure": "spanwise",
    "mesh": "21x12",
    "freq": 0.75,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     193.41,
@@ -1344,9 +1344,9 @@
     15.94,
     13.7
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 2.491122648213241,
+   "torque": 1.6093024492715116,
+   "tip_twist": 0.12478076471876835,
    "half_span_mm": 350.0
   },
   {
@@ -1356,7 +1356,7 @@
    "structure": "spanwise",
    "mesh": "21x12",
    "freq": 1.0,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     193.41,
@@ -1381,9 +1381,9 @@
     15.94,
     13.7
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 4.362579167945356,
+   "torque": 2.367623616530272,
+   "tip_twist": 0.22845350452755886,
    "half_span_mm": 350.0
   },
   {
@@ -1393,7 +1393,7 @@
    "structure": "spanwise",
    "mesh": "21x12",
    "freq": 1.25,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     193.41,
@@ -1418,9 +1418,9 @@
     15.94,
     13.7
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 6.731131236487899,
+   "torque": 3.2573277943878782,
+   "tip_twist": 0.3581113760439203,
    "half_span_mm": 350.0
   },
   {
@@ -1430,7 +1430,7 @@
    "structure": "spanwise",
    "mesh": "21x12",
    "freq": 1.5,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     193.41,
@@ -1455,9 +1455,9 @@
     15.94,
     13.7
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 9.536331768872863,
+   "torque": 4.252212939368365,
+   "tip_twist": 0.5091778584774553,
    "half_span_mm": 350.0
   },
   {
@@ -1467,7 +1467,7 @@
    "structure": "spanwise",
    "mesh": "21x12",
    "freq": 2.0,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     193.41,
@@ -1492,9 +1492,9 @@
     15.94,
     13.7
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 16.020691695205088,
+   "torque": 6.409447651665707,
+   "tip_twist": 0.8405713480713084,
    "half_span_mm": 350.0
   },
   {
@@ -1504,7 +1504,7 @@
    "structure": "chordwise",
    "mesh": "8x4",
    "freq": 0.75,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     200.0,
@@ -1529,9 +1529,9 @@
     93.41,
     80.41
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 1.491443195781698,
+   "torque": 0.8059849440297601,
+   "tip_twist": 44.11525403772753,
    "half_span_mm": 330.0
   },
   {
@@ -1541,7 +1541,7 @@
    "structure": "chordwise",
    "mesh": "8x4",
    "freq": 1.0,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     200.0,
@@ -1566,9 +1566,9 @@
     93.41,
     80.41
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 2.121232459805368,
+   "torque": 0.9247659117639857,
+   "tip_twist": 48.989083864175015,
    "half_span_mm": 330.0
   },
   {
@@ -1578,7 +1578,7 @@
    "structure": "chordwise",
    "mesh": "8x4",
    "freq": 1.25,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     200.0,
@@ -1603,9 +1603,9 @@
     93.41,
     80.41
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 2.869635213850289,
+   "torque": 1.0530286060605896,
+   "tip_twist": 50.138022974849676,
    "half_span_mm": 330.0
   },
   {
@@ -1615,7 +1615,7 @@
    "structure": "chordwise",
    "mesh": "8x4",
    "freq": 1.5,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     200.0,
@@ -1640,9 +1640,9 @@
     93.41,
     80.41
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 3.8134953902947784,
+   "torque": 1.1865067964478502,
+   "tip_twist": 50.58388208285024,
    "half_span_mm": 330.0
   },
   {
@@ -1652,7 +1652,7 @@
    "structure": "chordwise",
    "mesh": "8x4",
    "freq": 2.0,
-   "status": null,
+   "status": "unverified",
    "chords_mm": [
     200.0,
     200.0,
@@ -1677,9 +1677,9 @@
     93.41,
     80.41
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 6.399479410084433,
+   "torque": 1.3681587503229926,
+   "tip_twist": 55.08294359096928,
    "half_span_mm": 330.0
   },
   {
@@ -1689,7 +1689,7 @@
    "structure": "chordwise",
    "mesh": "21x12",
    "freq": 0.75,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     200.0,
@@ -1714,9 +1714,9 @@
     93.41,
     80.41
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 1.7367107884643849,
+   "torque": 0.9876576213754001,
+   "tip_twist": 41.33485109987285,
    "half_span_mm": 330.0
   },
   {
@@ -1726,7 +1726,7 @@
    "structure": "chordwise",
    "mesh": "21x12",
    "freq": 1.0,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     200.0,
@@ -1751,9 +1751,9 @@
     93.41,
     80.41
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 2.524093001242727,
+   "torque": 1.155010765331692,
+   "tip_twist": 48.26760060962181,
    "half_span_mm": 330.0
   },
   {
@@ -1763,7 +1763,7 @@
    "structure": "chordwise",
    "mesh": "21x12",
    "freq": 1.25,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     200.0,
@@ -1788,9 +1788,9 @@
     93.41,
     80.41
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 3.3963828099702797,
+   "torque": 1.3096236545917084,
+   "tip_twist": 51.295690348874544,
    "half_span_mm": 330.0
   },
   {
@@ -1800,7 +1800,7 @@
    "structure": "chordwise",
    "mesh": "21x12",
    "freq": 1.5,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     200.0,
@@ -1825,9 +1825,9 @@
     93.41,
     80.41
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 4.424900294498851,
+   "torque": 1.4745411707573992,
+   "tip_twist": 52.6792466299131,
    "half_span_mm": 330.0
   },
   {
@@ -1837,7 +1837,7 @@
    "structure": "chordwise",
    "mesh": "21x12",
    "freq": 2.0,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     200.0,
@@ -1862,9 +1862,9 @@
     93.41,
     80.41
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 7.102725592404216,
+   "torque": 1.7949719692876098,
+   "tip_twist": 55.4997531161424,
    "half_span_mm": 330.0
   },
   {
@@ -1874,7 +1874,7 @@
    "structure": "spanwise",
    "mesh": "8x4",
    "freq": 0.75,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     200.0,
@@ -1899,9 +1899,9 @@
     93.41,
     80.41
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 3.6864422725979744,
+   "torque": 2.979081639377814,
+   "tip_twist": 9.902476646210236,
    "half_span_mm": 330.0
   },
   {
@@ -1911,7 +1911,7 @@
    "structure": "spanwise",
    "mesh": "8x4",
    "freq": 1.0,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     200.0,
@@ -1936,9 +1936,9 @@
     93.41,
     80.41
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 6.023044153055512,
+   "torque": 3.974357717199552,
+   "tip_twist": 14.330288105243937,
    "half_span_mm": 330.0
   },
   {
@@ -1948,7 +1948,7 @@
    "structure": "spanwise",
    "mesh": "8x4",
    "freq": 1.25,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     200.0,
@@ -1973,9 +1973,9 @@
     93.41,
     80.41
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 8.174544567282165,
+   "torque": 4.706719205197783,
+   "tip_twist": 18.013570593307254,
    "half_span_mm": 330.0
   },
   {
@@ -1985,7 +1985,7 @@
    "structure": "spanwise",
    "mesh": "8x4",
    "freq": 1.5,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     200.0,
@@ -2010,9 +2010,9 @@
     93.41,
     80.41
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 10.056774730229238,
+   "torque": 5.220673179430639,
+   "tip_twist": 21.298051380281045,
    "half_span_mm": 330.0
   },
   {
@@ -2022,7 +2022,7 @@
    "structure": "spanwise",
    "mesh": "8x4",
    "freq": 2.0,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     200.0,
@@ -2047,9 +2047,9 @@
     93.41,
     80.41
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 13.527318770246247,
+   "torque": 5.804658963884718,
+   "tip_twist": 27.380610418393882,
    "half_span_mm": 330.0
   },
   {
@@ -2059,7 +2059,7 @@
    "structure": "spanwise",
    "mesh": "21x12",
    "freq": 0.75,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     200.0,
@@ -2084,9 +2084,9 @@
     93.41,
     80.41
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 3.5295292426439806,
+   "torque": 2.906744371470293,
+   "tip_twist": 10.107237065435026,
    "half_span_mm": 330.0
   },
   {
@@ -2096,7 +2096,7 @@
    "structure": "spanwise",
    "mesh": "21x12",
    "freq": 1.0,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     200.0,
@@ -2121,9 +2121,9 @@
     93.41,
     80.41
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 5.934094252468966,
+   "torque": 3.9882433337034073,
+   "tip_twist": 14.917860621551656,
    "half_span_mm": 330.0
   },
   {
@@ -2133,7 +2133,7 @@
    "structure": "spanwise",
    "mesh": "21x12",
    "freq": 1.25,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     200.0,
@@ -2158,9 +2158,9 @@
     93.41,
     80.41
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 8.284577768614255,
+   "torque": 4.845766664969162,
+   "tip_twist": 18.909252176899887,
    "half_span_mm": 330.0
   },
   {
@@ -2170,7 +2170,7 @@
    "structure": "spanwise",
    "mesh": "21x12",
    "freq": 1.5,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     200.0,
@@ -2195,9 +2195,9 @@
     93.41,
     80.41
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 10.412848182826979,
+   "torque": 5.486963708517029,
+   "tip_twist": 22.22069533679194,
    "half_span_mm": 330.0
   },
   {
@@ -2207,7 +2207,7 @@
    "structure": "spanwise",
    "mesh": "21x12",
    "freq": 2.0,
-   "status": null,
+   "status": "verified",
    "chords_mm": [
     200.0,
     200.0,
@@ -2232,9 +2232,9 @@
     93.41,
     80.41
    ],
-   "thrust": null,
-   "torque": null,
-   "tip_twist": null,
+   "thrust": 14.303346583901915,
+   "torque": 6.281039848417036,
+   "tip_twist": 28.207943994380884,
    "half_span_mm": 330.0
   }
  ]

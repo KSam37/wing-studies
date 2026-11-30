@@ -101,40 +101,23 @@ Every number in this document comes from one of two structural models coupled to
 
 ## Frequency sweep and spanwise flexion
 
-**Being re-run for the final designs above.** The numbers in this section are for the earlier designs (340, 316 and 306 mm, resized to 1 N·m on 21 × 12) and will be replaced.
-
-`python -m wingstudy.test_wings --sweep` solves each final design as built (outline and half-span fixed) at 0.75, 1, 1.25, 1.5 and 2 Hz with two structural models on two meshes, 20 solves per wing, 60 in all. All 60 passed the time-step check (50 steps per cycle, 4 cycles, halved up to twice). Results are in `atlas/test-wings-sweep.json` and on the Wings to build tab; on the Wing map these rows are the stars.
-
-- **Chordwise:** the atlas model and the FAAV build. A 0.5 mm sheet pivots on a rigid leading edge and only the sheet twists.
-- **Spanwise, clamped to a rod:** the same sheet on a 5/3 mm carbon tube that bends along the span (finite rotations) but does not rotate. The sheet can then pitch only by bending its own chord behind the tube (an equivalent spring, k = 3EI/c), so it barely twists.
-- **8 × 4** is the atlas baseline (the final outline read at the atlas's 9 stations); **21 × 12** is the fine mesh at the 22 solved stations.
-
-The solver has no model of a sheet that pivots freely on a tube that also bends, which is the real build if its tube flexes. The two models bracket it: the build pitches like the chordwise model, and its tube bends like the spanwise one.
+`python -m wingstudy.test_wings --sweep` solves each final design as built (outline and half-span fixed) at 0.75, 1, 1.25, 1.5 and 2 Hz with two structural models on two meshes: 20 solves per wing, 60 in all. 59 passed the time-step check (50 steps per cycle, 4 cycles, step halved up to twice). The poor wing at 2 Hz, chordwise on 8 × 4, did not settle and is left out. Results are in `atlas/test-wings-sweep.json` and on the Wings to build tab; on the Wing map these rows are the numbered stars. The two models are described in [What the models assume](#what-the-models-assume).
 
 Chordwise, 21 × 12 (thrust in N / peak torque in N·m):
 
 | Wing | 0.75 Hz | 1 Hz | 1.25 Hz | 1.5 Hz | 2 Hz |
 |---|---|---|---|---|---|
-| Top | 1.63 / 0.83 | 2.59 / 1.00 | 3.56 / 1.11 | 4.46 / 1.19 | 5.96 / 1.33 |
-| Middle | 1.43 / 0.78 | 2.37 / 1.00 | 3.40 / 1.17 | 4.43 / 1.31 | 5.82 / 1.39 |
-| Poor | 1.51 / 0.88 | 2.18 / 1.00 | 2.88 / 1.11 | 3.65 / 1.20 | 5.62 / 1.41 |
+| Top, 400 mm | 2.15 / 1.01 | 3.22 / 1.14 | 4.21 / 1.22 | 5.06 / 1.29 | 6.13 / 1.32 |
+| Middle, 350 mm | 1.83 / 0.95 | 2.91 / 1.16 | 3.99 / 1.31 | 4.73 / 1.31 | 6.05 / 1.40 |
+| Poor, 330 mm | 1.74 / 0.99 | 2.52 / 1.16 | 3.40 / 1.31 | 4.42 / 1.47 | 7.10 / 1.79 |
 
-- **Frequency.** From 1 to 2 Hz thrust rises 2.3–2.6 times but torque only 33–41 %, because the sheet twists more and unloads: the top wing's tip goes from ±43° to ±71°. At 2 Hz the top wing reaches ±71°, close to the model's 80° limit, so treat its 2 Hz numbers with care.
-- **Order.** Top beats middle beats poor from 1 to 2 Hz, but the gap closes: 19 % between top and poor at 1 Hz, 6 % at 2 Hz. At 0.75 Hz the poor wing beats the middle one.
-- **Mesh.** 8 × 4 reads low. At 1 Hz it gives 4 % less thrust and 5–7 % less torque for the top and middle wings, and 16 % less thrust and 20 % less torque for the poor wing, whose wide tip the coarse mesh resolves worst. At 2 Hz the shortfall is 12–20 % in thrust and 19–25 % in torque, and on 8 × 4 the poor wing comes out ahead of the top one. The 8 × 4 ranking is reliable near 1 Hz, not at 2 Hz.
-- **Clamped to a bending rod.** Tip twist drops to under 1° for the top and middle wings and to ±15° for the poor wing at 1 Hz, so the wings act almost rigid. At 1 Hz thrust rises 1.3–2.2 times and torque 1.7–3.3 times, well over budget, and the poor wing makes the most thrust (4.85 N at 3.25 N·m). The two meshes agree within about 5 % in this model. The thin edges matter less here than the lost pitch: the top and middle wings, with 20 and 14 mm tips, barely twist, while the 80 mm-tip poor wing still does.
+- **Frequency.** From 1 to 2 Hz the top wing's thrust rises 1.9 times while its torque rises only 16 %, because the sheet twists more and unloads: tip twist goes from ±54° to ±77°, close to the model's 80° limit. The middle wing behaves the same way (thrust 2.1 times, torque +21 %). The poor wing, with its wide 80 mm tip, twists less (±48° to ±56°) and its torque climbs 54 %.
+- **Order.** Top beats middle beats poor from 0.75 to 1.5 Hz. At 1 Hz the top wing makes 11 % more thrust than the middle and 28 % more than the poor wing at about the same torque. At 2 Hz the poor wing makes the most thrust (7.10 N), but at 1.79 N·m against the top wing's 1.32 N·m.
+- **Mesh.** 8 × 4 reads low. At 1 Hz it gives 8–10 % less thrust and 10–11 % less torque for the top and middle wings, and 16 % less thrust and 21 % less torque for the poor wing, whose wide tip the coarse mesh resolves worst. At 2 Hz the top and middle wings read 20–23 % less torque on 8 × 4. The three wings keep their order on 8 × 4 at 1 Hz.
+- **Clamped to a bending rod.** Tip twist drops to under 1° for the top and middle wings and to ±15° for the poor wing at 1 Hz, so the wings act almost rigid. At 1 Hz thrust rises 1.5–2.4 times and torque 2.0–3.4 times, to 2.4–4.0 N·m. The two meshes agree within about 8 % in this model. This is what a bonded or clamped sheet would do, not the build.
 
 The leading edge stays straight in the chordwise model, so it says nothing about how much a long, thin outboard section bends. The Top tab lists, for each pick, the length of span where the chord is under 30 mm; the poor wing has none.
 
-## How the optimization can lower thrust
+## Earlier rule, superseded
 
-The first plan optimized every pick on the fine mesh at 1 Hz and ≤ 1 N·m. Both stages accept a move only if it raises thrust while staying within 1 N·m. A wing that starts a stage over budget first gets shorter (in 10 to 20 mm steps), and only then climbs.
-
-Thrust can still come out lower than the 8 × 4 number, because the finer mesh gives higher torque for the same outline. The poor wing showed this:
-
-1. Stage 1 left it at 2.29 N and 0.999 N·m on 21 × 4.
-2. Re-solved on 21 × 12 as a smooth curve, it gave 2.66 N but 1.23 N·m.
-3. Two 20 mm span cuts brought it to 2.10 N at 0.97 N·m.
-4. The search then climbed to 2.198 N at 0.999 N·m, 296 mm half-span.
-
-Optimizing the middle and poor wings would also move them away from the outlines the rules picked, so they are only curve-fitted (above).
+The first run held every wing to 1 N·m on the fine mesh. Because the fine mesh reads about 11 % more torque, the search had to get back under budget before it could climb, and it did so by cutting span in 20 mm steps (top wing 400 → 340 mm, 3.13 → 2.49 N) before climbing to 2.59 N. The middle and poor wings were resized to 1 N·m the same way (316 and 306 mm). The rule above replaced this: on a finer mesh the design's own torque is the limit.
