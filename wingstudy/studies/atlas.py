@@ -434,7 +434,7 @@ def merge_test_wings(D: dict, data: dict | None) -> int:
         outlines[str(row)] = list(r["chords_mm"])
         tw[str(row)] = r["role"]
         notes[str(row)] = (f"Wing to build: {r['role']} {r['id']}, as built ({r['half_span_mm']:.0f} mm), at {r['freq']:g} Hz, "
-                           + ("spanwise with the 5/3 mm rod" if spanwise else "chordwise, rigid leading edge")
+                           + ("spanwise, sheet clamped to the bending 5/3 mm rod" if spanwise else "chordwise, pivots on a rigid leading edge")
                            + f", {meshes[str(row)]} mesh")
         added += 1
     return added

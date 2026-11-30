@@ -1441,8 +1441,8 @@ function convergenceCard(){const sts=D.convergence||[];
 // sizing frequency, share of the best wing at every frequency, and the fine-mesh optimized outline once it exists.
 function twOutline(x){const o=x.optimized;return o?activeOutline(o.chords_mm,o.half_span_mm):activeOutline(x.chords_mm,x.half_span_mm)}
 function twCut(k){const x=D.test_wings.picks[k],o=x.optimized;
-  cutFile(twOutline(x),`${x.role} test wing ${x.id}: ${o?`optimized (${o.stage}), ${fmt(o.thrust,3)} N at ${fmt(o.torque,3)} N·m`:`8 × 4 design, ${fmt(x.thrust,3)} N at ${fmt(x.torque,3)} N·m`}, 1 Hz, half-span ${Math.round(o?o.half_span_mm:x.half_span_mm)} mm, key ${x.key}`,
-    `test-wing-${x.role}-${x.id}-${Math.round(o?o.half_span_mm:x.half_span_mm)}mm${o&&o.stage.startsWith('stage 2')?'':'-provisional'}.svg`)}
+  cutFile(twOutline(x),`${x.role} test wing ${x.id}: ${o?`${TW_FINAL(o)?'final':'provisional'} (${o.stage}), ${fmt(o.thrust,3)} N at ${fmt(o.torque,3)} N·m`:`8 × 4 design, ${fmt(x.thrust,3)} N at ${fmt(x.torque,3)} N·m`}, 1 Hz, half-span ${Math.round(o?o.half_span_mm:x.half_span_mm)} mm, key ${x.key}`,
+    `test-wing-${x.role}-${x.id}-${Math.round(o?o.half_span_mm:x.half_span_mm)}mm${TW_FINAL(o)?'':'-provisional'}.svg`)}
 const TW_COL={top:'var(--s1)',middle:'var(--s2)',poor:'var(--s3)'};
 const TW_FINAL=o=>!!o&&(o.stage.startsWith('stage 2')||o.stage.startsWith('curve fit'));
 function testWingsCard(){const W=D.test_wings;if(!W)return '';const F=W.freqs;
@@ -1468,13 +1468,13 @@ function testWingsCard(){const W=D.test_wings;if(!W)return '';const F=W.freqs;
 function renderBuild(){const W=D.test_wings,SW=D.test_wings_sweep,el=$('#t-build');
   let h=`<h2>Wings to build</h2>`;
   if(!W){el.innerHTML=h+'<p class="small">No picks in this snapshot. Run <code>python -m wingstudy.test_wings --pick</code>.</p>';return}
-  h+=`<p class="lede">Three FAAV wings for the experiment, picked by fixed rules from the 8 × 4 atlas at ${W.budget_Nm} N·m and ${W.sized_at_hz} Hz: the top performer, a middle one and a poor one. They are the designs the paper's experiments and model comparisons are built on. Each is drawn as a star on the Wing map.</p>`;
+  h+=`<p class="lede">Three FAAV wings for the experiment, picked by fixed rules from the 8 × 4 atlas at ${W.budget_Nm} N·m and ${W.sized_at_hz} Hz: the top performer, a middle one and a poor one. They are the designs the paper's experiments and model comparisons are built on. Each is drawn as a star on the Wing map.</p><p class="small" style="max-width:980px"><b>To cut:</b> the SVG buttons give each final half-wing at 1:1 in mm, one closed path, leading edge straight along the top and root on the left; mirror it for the other wing. The same files, plus DXF, are in the repository under <code>docs/cut-files/</code>. The torque budget holds only if the sheet pivots on the leading edge, as in the FAAV build: bonded or clamped to the tube, the model puts these wings at 1.7–3.3 N·m at 1 Hz.</p>`;
   h+=testWingsCard();
   if(!SW||!SW.rows||!SW.rows.length){el.innerHTML=h+'<p class="small muted">The frequency sweep is not in this snapshot yet. Run <code>python -m wingstudy.test_wings --sweep</code>.</p>';return}
   const F=SW.freqs,roles=W.picks.map(x=>x.role).filter(r=>SW.rows.some(z=>z.role===r));
   const row=(r,st,m,f)=>SW.rows.find(z=>z.role===r&&z.structure===st&&z.mesh===m&&Math.abs(z.freq-f)<1e-9)||{};
   const ok=z=>z.thrust!=null&&(z.status==='verified'||z.status==='uncertain');
-  const ML={chordwise:'chordwise',spanwise:'spanwise + rod'},MH={'8x4':'8 × 4','21x12':'21 × 12'};
+  const ML={chordwise:'chordwise',spanwise:'spanwise, clamped to rod'},MH={'8x4':'8 × 4','21x12':'21 × 12'};
   const pick=r=>W.picks.find(x=>x.role===r);
   const tip=(r,st,m,f)=>{const z=row(r,st,m,f);return `<b>${r} ${pick(r).id}</b> · ${f} Hz<br>${ML[st]}, ${MH[m]}<br>`+(ok(z)?`${fmt(z.thrust,3)} N at ${fmt(z.torque,3)} N·m · ±${fmt(z.tip_twist,0)}° tip twist${z.status==='uncertain'?'<br>uncertain (time-step check did not settle)':''}`:`no result (${esc(z.status||'not run')})`)};
   const ser=(st,m,q,dash)=>roles.map(r=>({name:`${r} · ${ML[st]} · ${MH[m]}`,color:TW_COL[r],dash,points:F.map(f=>{const z=row(r,st,m,f);return {x:f,y:ok(z)?z[q]:null,tip:tip(r,st,m,f)}})}));
@@ -1486,11 +1486,11 @@ function renderBuild(){const W=D.test_wings,SW=D.test_wings_sweep,el=$('#t-build
       <div><div class="small"><b>Peak fluid root torque</b> (N·m; dashed grey = ${W.budget_Nm} N·m budget)</div>${lineChart({series:[...ser(...a,'torque',false),...ser(...b,'torque',true)],xlabel:'flapping frequency (Hz)',ylabel:'torque (N·m)',w:480,h:260,hline:W.budget_Nm,xfmt:v=>v+' Hz'})}</div></div></div>`;
   h+=`<p class="small" style="max-width:980px;margin-top:14px">Below, each wing is solved as built (outline and half-span fixed) at ${F.join(', ')} Hz. The wings are sized to ${W.budget_Nm} N·m at 1 Hz, so above 1 Hz the same wing runs over that torque. ${esc(SW.steps)}. Hover a point for its numbers.</p>`;
   h+=pair('Mesh: the 8 × 4 atlas baseline against the 21 × 12 fine mesh','Chordwise model (0.5 mm sheet pivoting on a rigid leading edge). Every atlas wing was ranked on 8 × 4, so this shows how far the absolute numbers move on the finer mesh, and whether the order of the three wings holds.',['chordwise','21x12'],['chordwise','8x4'],'21 × 12','8 × 4 (atlas baseline)');
-  h+=pair('Spanwise flexion: rigid leading edge against a bending rod','21 × 12 mesh. Solid: the chordwise model the atlas uses, with the leading edge held rigid. Dashed: the same sheet behind a 5/3 mm carbon tube that bends along the span (finite rotations); the sheet pitches freely behind the rod. The gap between the two is what the chordwise model leaves out.',['chordwise','21x12'],['spanwise','21x12'],'chordwise (rigid leading edge)','spanwise + rod');
+  h+=pair('Spanwise flexion: rigid leading edge against a bending rod','21 × 12 mesh. Solid: the chordwise model the atlas uses, with the leading edge held rigid. Dashed: the same sheet clamped to a 5/3 mm carbon tube that bends along the span (finite rotations) but does not rotate. The sheet can then pitch only by bending behind the tube, so it barely twists and the wing acts almost rigid: more thrust, and far more torque. The solver has no sheet that both pivots on the tube and bends with it, so the build sits between the two lines: it pivots like the solid line, and its tube bends like the dashed one.',['chordwise','21x12'],['spanwise','21x12'],'chordwise (pivots on a rigid leading edge)','spanwise (clamped to a bending rod)');
   // How much spanwise flexion changes each wing
   const d=(r,m,f,q)=>{const a=row(r,'chordwise',m,f),b=row(r,'spanwise',m,f);return ok(a)&&ok(b)?100*(b[q]/a[q]-1):null};
   const pc=v=>v==null?'<span class="muted">–</span>':(v>0?'+':'')+fmt(v,1)+' %';
-  h+=`<div class="card"><h3>Effect of spanwise flexion on each wing</h3><p class="small muted" style="max-width:980px">Spanwise + rod against chordwise, same wing, mesh and frequency: change in mean thrust / change in peak torque.</p><div style="overflow-x:auto"><table class="small"><tr><th>Wing</th><th>Mesh</th>${F.map(f=>`<th class="n">${f} Hz</th>`).join('')}</tr>`;
+  h+=`<div class="card"><h3>Effect of spanwise flexion on each wing</h3><p class="small muted" style="max-width:980px">Spanwise (sheet clamped to a bending rod) against chordwise, same wing, mesh and frequency: change in mean thrust / change in peak torque.</p><div style="overflow-x:auto"><table class="small"><tr><th>Wing</th><th>Mesh</th>${F.map(f=>`<th class="n">${f} Hz</th>`).join('')}</tr>`;
   for(const r of roles)for(const m of ['21x12','8x4'])h+=`<tr><td><span class="sw" style="background:${TW_COL[r]}"></span>${r} <code>${pick(r).id}</code></td><td>${MH[m]}</td>${F.map(f=>`<td class="n">${pc(d(r,m,f,'thrust'))} / ${pc(d(r,m,f,'torque'))}</td>`).join('')}</tr>`;
   h+=`</table></div></div>`;
   // Every number

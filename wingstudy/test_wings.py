@@ -31,7 +31,9 @@ with the half-span (shape fixed) resized until peak torque is B at 1 Hz (OUT/sta
 models and two meshes (OUT/sweep.json, copied to atlas/test-wings-sweep.json):
   chordwise  the FAAV model: 0.5 mm sheet pivoting on a rigid leading edge, sheet torsion only;
   spanwise   the same sheet behind a 5/3 mm carbon tube (elastic_campaign.ROD_5x3) that bends along the span
-             (finite rotations, studies.run.SPANWISE_OPTIONS); the sheet pitches freely behind the rod;
+             (finite rotations, studies.run.SPANWISE_OPTIONS). The rod does not rotate, and the sheet is clamped
+             to it: it pitches only by bending behind the rod (k = 3 E I / c), so it barely twists. The solver
+             has no sheet hinged freely on a bending rod, so this brackets the build rather than matching it;
   8 x 4      the atlas's search mesh, the baseline every atlas wing is compared on;
   21 x 12    the fine mesh. Both solve the same outline (its own stations).
 """
@@ -215,7 +217,10 @@ def _sweep_task(design: dict, f: float, structure: str, mesh: str) -> dict:
     import hashlib
     from .elastic_campaign import PLAIN_WEAVE, ROD_5x3
     from .studies.run import SPANWISE_OPTIONS, TEMPLATE_CASE
+    import numpy as np
     ch = design["chords_mm"]
+    if mesh == "8x4" and len(ch) != 9:                        # a 22-station final outline, read at the atlas's 9 stations
+        ch = [round(float(np.interp(j / 8, np.linspace(0, 1, len(ch)), ch)), 3) for j in range(9)]
     sp, cp = (8, 4) if mesh == "8x4" else (21, 12)
     t = {"level": "t0.50" if structure == "chordwise" else "t0.50r", "freq": f, "chords": [round(c / 1000, 6) for c in ch],
          "half_span": round(design["half_span_mm"] / 1000, 6),
@@ -277,6 +282,48 @@ def sweep(out: Path, workers: int) -> dict:
     return res
 
 
+def cut_files(dest: Path | None = None) -> list[Path]:
+    """Each pick's final half-wing outline as SVG and DXF at 1:1 in mm, for the water jet (docs/cut-files/).
+
+    Same geometry as the atlas's cut-file button: leading edge straight along y = 0 (the rod line), root edge at x = 0,
+    trailing edge through the solved stations with straight segments between them. Mirror for the other wing.
+    """
+    P = S.read_json(S.ROOT / "atlas" / "test-wings.json")
+    dest = dest or S.ROOT / "docs" / "cut-files"
+    dest.mkdir(parents=True, exist_ok=True)
+    f = lambda v: f"{round(v, 3):g}"
+    written = []
+    for x in P["picks"]:
+        o = x["optimized"]
+        if not o or not o["stage"].startswith(("stage 2", "curve fit")):
+            print(f"{x['role']} {x['id']}: no final design, no cut file")
+            continue
+        ch, hs = o["chords_mm"], o["half_span_mm"]
+        pts = [(hs * j / (len(ch) - 1), c) for j, c in enumerate(ch) if c > 0]
+        span = pts[-1][0]
+        xy = [(0.0, 0.0), (span, 0.0)] + pts[::-1]
+        name = f"test-wing-{x['role']}-{x['id']}-{round(hs)}mm"
+        title = (f"{x['role']} test wing {x['id']}: final ({o['stage']}), {o['thrust']:.3f} N at {o['torque']:.3f} N·m, 1 Hz, "
+                 f"half-span {round(hs)} mm, key {x['key']}. Half-wing, 1:1 mm, straight leading edge on top, root on the left; "
+                 "mirror for the other wing.")
+        M, H = 10, max(c for _, c in pts)
+        d = "M" + " L".join(f"{f(px + M)},{f(py + M)}" for px, py in xy) + " Z"
+        (dest / f"{name}.svg").write_text(
+            '<?xml version="1.0" encoding="UTF-8"?>\n'
+            f'<svg xmlns="http://www.w3.org/2000/svg" width="{f(span + 2 * M)}mm" height="{f(H + 2 * M)}mm" '
+            f'viewBox="0 0 {f(span + 2 * M)} {f(H + 2 * M)}">\n<title>{title}</title>\n'
+            f'<path d="{d}" fill="none" stroke="#000" stroke-width="0.1"/>\n</svg>\n', encoding="utf-8")
+        # DXF R12, millimetres, one LINE per edge; y flipped so the leading edge is on top in CAD as well
+        seg = xy + [xy[0]]
+        ents = "".join(f"0\nLINE\n8\nCUT\n10\n{f(a[0])}\n20\n{f(-a[1])}\n30\n0\n11\n{f(b[0])}\n21\n{f(-b[1])}\n31\n0\n"
+                       for a, b in zip(seg, seg[1:]))
+        (dest / f"{name}.dxf").write_text("0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n"
+                                          f"0\nSECTION\n2\nENTITIES\n{ents}0\nENDSEC\n0\nEOF\n", encoding="ascii")
+        written += [dest / f"{name}.svg", dest / f"{name}.dxf"]
+        print(f"{name}: root {ch[0]:.0f} mm, tip {pts[-1][1]:.0f} mm, half-span {hs:.1f} mm, {len(pts)} stations")
+    return written
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m wingstudy.test_wings", description=__doc__.split("\n\n")[0])
     ap.add_argument("--budget", type=float, default=1.0)
@@ -289,12 +336,16 @@ def main(argv=None) -> int:
     ap.add_argument("--pick", action="store_true", help="apply the selection rules to OUT/results.json; write atlas/test-wings.json")
     ap.add_argument("--smooth", nargs="*", help="curve-fit these picks (ids) on 21 x 12 and resize their half-span to the budget")
     ap.add_argument("--sweep", action="store_true", help="solve every pick's final design at each frequency, both models and meshes")
+    ap.add_argument("--cut", action="store_true", help="write each pick's final outline as SVG and DXF to docs/cut-files/")
     a = ap.parse_args(argv)
     if a.smooth:
         smooth(a.out, a.smooth, a.budget, a.workers)
         return 0
     if a.sweep:
         sweep(a.out, a.workers)
+        return 0
+    if a.cut:
+        cut_files()
         return 0
     if a.pick:
         P = pick(a.out, a.budget)
