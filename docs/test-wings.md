@@ -1,6 +1,6 @@
 # Wings chosen to build
 
-Three FAAV wings (0.5 mm carbon sheet on a stiff leading edge) for the experiment: a top, a middle and a poor performer at a 1 N·m peak-torque budget, judged at 1 Hz. They are sized to 1 N·m at 1 Hz, so at higher frequencies the same built wing runs above 1 N·m. The Wings to build tab in the atlas lists them with cut files and plots each one against frequency. On the Wing map they are the stars.
+Three FAAV wings (0.5 mm carbon sheet on a stiff leading edge) for the experiment: a top, a middle and a poor performer at a 1 N·m peak-torque budget, judged at 1 Hz. They were picked at 1 N·m on the 8 × 4 mesh; on the finer 21 × 12 mesh the final designs read 1.14–1.16 N·m at 1 Hz, and more at higher frequencies. The Wings to build tab in the atlas lists them with cut files and plots each one against frequency. On the Wing map they are the stars.
 
 Reproduce: `python -m wingstudy.test_wings` (the sweep, about 40 minutes on 21 workers), then `python -m wingstudy.test_wings --pick` (writes `atlas/test-wings.json`). Final designs, cut files and the frequency sweep follow below.
 
@@ -32,24 +32,23 @@ The ranking holds to 1.25 Hz and is mostly reshuffled by 2 Hz. At 2 Hz and 1 N·
 
 ## Final designs
 
-The rules pick outlines from the 8 × 4 atlas. The outlines cut from sheet come from a second step on the finer 21 × 12 mesh, at 1 Hz and ≤ 1 N·m:
+The rules pick outlines from the 8 × 4 atlas at 1 N·m. A finer mesh reads more torque for the same outline (about 11 % more for the top wing), so the final designs are not held to 1 N·m on the fine mesh. Each wing's limit is its own torque there:
 
-- **Top:** full optimization. Stage 1 is a pattern search on 22 stations (21 × 4 panels). Stage 2 re-solves on 21 × 12, refits the outline as a 6-point smooth curve, and searches again.
-- **Middle and poor:** curve fit only. A smooth curve through 6 control chords is fitted to the 8 × 4 outline and solved on 21 × 12, and the half-span is resized until peak torque is 1 N·m. This keeps them where the rules placed them: rounded copies of the chosen outlines, not optimized wings.
+- **Top: optimized from its pick as seed.** Stage 1 redescribes the outline on 22 stations and solves it on 21 × 4; stage 2 refits it as a smooth curve through 6 control chords on 21 × 12. On each mesh the seed's own torque is the limit. Each round tries ±10 mm (then ±5 mm) on every chord and ±20 mm (then ±10 mm) on the half-span, and keeps the move that raises thrust most without taking torque past the limit. Nothing is cut first to get back under the coarse-mesh budget (`refine_top --limit-from-start`).
+- **Middle and poor: not optimized.** A smooth curve through 6 control chords is fitted to the 8 × 4 outline and solved on 21 × 12.
+- **Half-spans are multiples of 10 mm.** The top wing's already is (400 mm). The middle and poor wings are rounded down or up from their 8 × 4 half-span, whichever solves closer to the top wing's torque on 21 × 12 (`test_wings --smooth ... --round-span 10`).
 
-| Wing | 8 × 4 at 1 Hz | Final design, 21 × 12 at 1 Hz | Root / tip chord | Tip twist |
-|---|---|---|---|---|
-| Top 8a3e8172 | 2.89 N, 400 mm | 2.59 N at 0.997 N·m, 340 mm (optimized) | 200 / 20 mm | ±43° |
-| Middle 3530339b | 2.57 N, 342 mm | 2.37 N at 0.998 N·m, 316 mm (curve fit) | 200 / 14 mm | ±33° |
-| Poor 7dac0faa | 2.22 N, 336 mm | 2.18 N at 0.998 N·m, 306 mm (curve fit) | 200 / 80 mm | ±47° |
+| Wing | 8 × 4 pick at 1 Hz | Final design, 21 × 12 at 1 Hz | Root / tip chord |
+|---|---|---|---|
+| Top 8a3e8172 | 2.89 N at 1.000 N·m, 400 mm | 3.22 N at 1.138 N·m, 400 mm | 200 / 10 mm |
+| Middle 3530339b | 2.57 N at 1.000 N·m, 342 mm | 2.91 N at 1.155 N·m, 350 mm (up from 342; 340 mm gives 2.76 N at 1.114 N·m) | 200 / 14 mm |
+| Poor 7dac0faa | 2.22 N at 0.957 N·m, 336 mm | 2.52 N at 1.155 N·m, 330 mm (down from 336; 340 mm gives 2.69 N at 1.232 N·m) | 200 / 80 mm |
 
-The order holds on the fine mesh: the top wing makes 9 % more thrust than the middle and 19 % more than the poor wing at the same torque.
+The top wing's search found nothing. On 21 × 4 the seed read 3.13 N at 1.108 N·m, and on 21 × 12, as a smooth curve, 3.22 N at 1.138 N·m. On neither mesh did any ±10 or ±5 mm chord move or 10 mm span move raise thrust without raising torque, so the final top wing is its pick, smoothed. The half-span is capped at 400 mm (one sheet), so it could not grow.
 
-Top wing, step by step: on 21 × 4 at 400 mm it started at 3.13 N but over budget; stage 1 shortened it to 2.49 N, then climbed to 2.58 N at 1.000 N·m. Stage 2 on 21 × 12 moved it to 2.587 N at 0.997 N·m and 340 mm, after which no ±5 mm chord or 10 mm span move improved it.
+The order holds on the fine mesh: top 3.22 N, middle 2.91 N, poor 2.52 N, at 1.14–1.16 N·m.
 
-The finer mesh gives more torque for the same outline (5–25 % at 1 Hz, below), so a design resized to 1 N·m on 21 × 12 is shorter than on 8 × 4 and makes less thrust there. Compare thrust only between results on the same mesh.
-
-Reproduce: `python -m wingstudy.test_wings --smooth 3530339b 7dac0faa`; for the top wing, `python -m wingstudy.refine_top` stage 1 and stage 2 (commands in `wingstudy/test_wings.py`); then `--pick`.
+Reproduce: `python -m wingstudy.refine_top --seeds outputs/test-wings/seeds-c.json --sheet-only --limit-from-start --out outputs/test-wings/stage1-limit`, then `--from outputs/test-wings/stage1-limit/summary.json --chord-panels 12 --curve 6 --limit-from-start --out outputs/test-wings/stage2-limit`; `python -m wingstudy.test_wings --smooth 3530339b 7dac0faa --round-span 10`; then `--pick`.
 
 ## Cutting the wings
 
@@ -57,22 +56,52 @@ Reproduce: `python -m wingstudy.test_wings --smooth 3530339b 7dac0faa`; for the 
 
 | File | Half-span | Root / tip chord |
 |---|---|---|
-| `test-wing-top-8a3e8172-340mm` | 340.0 mm | 200 / 20 mm |
-| `test-wing-middle-3530339b-316mm` | 315.7 mm | 200 / 14 mm |
-| `test-wing-poor-7dac0faa-306mm` | 305.9 mm | 200 / 80 mm |
+| `test-wing-top-8a3e8172-400mm` | 400 mm | 200 / 10 mm |
+| `test-wing-middle-3530339b-350mm` | 350 mm | 200 / 14 mm |
+| `test-wing-poor-7dac0faa-330mm` | 330 mm | 200 / 80 mm |
 
-All three fit one 400 mm sheet. The half-span is the modelled length from the root edge, which sits on the flapping axis, to the tip.
+All three fit one 400 mm sheet; the top wing uses its full length. Its 10 mm tip is the narrowest edge to cut. The half-span is the modelled length from the root edge, which sits on the flapping axis, to the tip.
 
-The build: the carbon rod is the leading edge and is flapped up and down; the 0.5 mm sheet pivots on the rod; the root edge is pinned at both corners on the flap axis and free to rotate there. This is the chordwise model (`t0.50`), so the chordwise results below apply. Two differences remain:
+The build: the carbon rod is the leading edge and is flapped up and down; the 0.5 mm sheet pivots on the rod; the root edge is pinned at both corners on the flap axis and free to rotate there. This is the chordwise model (`t0.50`), so the chordwise results below apply. Where the model and the build differ is set out in [What the models assume](#what-the-models-assume).
 
-- The model clamps the root (zero pitch and zero twist gradient at the root). Corner pins hold only the pitch, so the real sheet can warp more near the root and should twist slightly more inboard, giving slightly less torque and thrust. Inboard strips have short moment arms, so the effect should be small; it is not quantified.
-- The model holds the leading edge straight. The real rod bends along the span, and no current model combines a bending rod with a sheet that pivots on it.
-
-The 1 N·m budget depends on the sheet pivoting. If it were bonded or clamped to the tube, it could hardly twist, and the model puts these wings at 1.7–3.3 N·m at 1 Hz (next section).
+The torque numbers depend on the sheet pivoting. If it were bonded or clamped to the tube, it could hardly twist, and the model puts the wings far higher (spanwise results in the frequency sweep below).
 
 Regenerate: `python -m wingstudy.test_wings --cut`.
 
+## What the models assume
+
+Every number in this document comes from one of two structural models coupled to Ptera's unsteady vortex-lattice method (UVLM). Neither is validated against the physical wings yet; the water-tank tests are that check.
+
+**Common to both**
+
+- **Flow.** Inviscid, attached flow in water at 0.5 m/s inflow. No flow separation, leading-edge vortex or viscous drag (including the rod's own drag).
+- **Motion.** One wing, flapped about its root on the prescribed −26° to +34° stroke at the stated frequency. Thrust is the cycle mean; torque is the peak fluid moment about the root. It is not motor torque: it leaves out the wing's own inertia and any linkage. Two wings are taken as 2 × one wing, with no interaction between them.
+- **Sheet.** 0.5 mm plain-weave carbon, assumed E = 50 GPa, G = 4.5 GPa, 1550 kg/m³. These are estimates, not measured laminate values.
+- **Chord sections stay straight.** Neither model bends the sheet along the chord: no camber. Each spanwise strip moves as a flat plate.
+- **Root.** Clamped to the flapping hub: zero pitch and zero rate of change of pitch at the root.
+- **Not modelled.** Camber, span stretching, in-plane bending, full laminate bend–twist coupling, contact.
+- **Checks.** "Verified" means the result held when the time step was halved (up to twice). That is numerical repeatability, not physical accuracy.
+
+**Chordwise model** (`t0.50`, all chordwise results and every atlas FAAV wing)
+
+- The leading edge is rigid and stays straight and in place: the rod neither bends nor twists.
+- Each strip pitches about the leading edge, resisted only by the sheet's torsional stiffness (G·c·t³/3) plus a warping term. This is what "chordwise" means here: twist, not chordwise bending.
+- Pitch is capped at 80°.
+- Matches the build in how the sheet pivots on the rod. Differs in three ways: the real rod bends, the real sheet cambers, and the real root is pinned at its two corners rather than clamped (it can warp more near the root, so inboard twist is probably slightly underestimated).
+
+**Spanwise model, sheet clamped to the rod** (`t0.50r` with span bending, the dashed lines in the sweep)
+
+- The 5/3 mm carbon tube (assumed E = 120 GPa) bends along the span with finite rotations, but does not rotate about its own axis.
+- The sheet is clamped to the tube. It can pitch only through an equivalent spring for chordwise bending behind the tube (k = 3·E·I/c, a tip-loaded cantilever). The strip stays flat, so this stands in for chordwise bending without modelling its shape.
+- That spring is stiff for 0.5 mm carbon, so the sheet barely twists and the wing acts almost rigid.
+- Guards: 75° span slope, 80° pitch, tip deflection below 95 % of the span.
+- Does not match the build, where the sheet pivots on the rod. It shows what a bonded or clamped sheet would do and how much the rod bends.
+
+**What no current model covers.** A sheet that pivots freely on a rod that bends along the span, with the sheet also bending along the chord. That is the real build. Its behaviour should sit between the two models: it twists like the chordwise model, and its leading edge bends like the spanwise one.
+
 ## Frequency sweep and spanwise flexion
+
+**Being re-run for the final designs above.** The numbers in this section are for the earlier designs (340, 316 and 306 mm, resized to 1 N·m on 21 × 12) and will be replaced.
 
 `python -m wingstudy.test_wings --sweep` solves each final design as built (outline and half-span fixed) at 0.75, 1, 1.25, 1.5 and 2 Hz with two structural models on two meshes, 20 solves per wing, 60 in all. All 60 passed the time-step check (50 steps per cycle, 4 cycles, halved up to twice). Results are in `atlas/test-wings-sweep.json` and on the Wings to build tab; on the Wing map these rows are the stars.
 

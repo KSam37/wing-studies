@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="420mm" height="220mm" viewBox="0 0 420 220">
+<title>top test wing 8a3e8172: final (stage 2 (smooth curve, limit = start torque, 21 x 12)), 3.221 N at 1.138 N·m, 1 Hz, half-span 400 mm, key 8a3e81723e5d6fe46b6cc97b. Half-wing, 1:1 mm, straight leading edge on top, root on the left; mirror for the other wing.</title>
+<path d="M10,10 L410,10 L410,20 L390.952,25.29 L371.905,29.88 L352.857,33.47 L333.81,35.84 L314.762,37.35 L295.714,38.66 L276.667,40.43 L257.619,43.07 L238.571,46.49 L219.524,50.61 L200.476,55.35 L181.429,60.97 L162.381,68.15 L143.333,77.57 L124.286,95.22 L105.238,121.15 L86.19,147.11 L67.143,166.41 L48.095,182.98 L29.048,197.65 L10,210 Z" fill="none" stroke="#000" stroke-width="0.1"/>
+</svg>

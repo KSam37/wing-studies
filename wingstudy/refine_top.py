@@ -30,6 +30,11 @@ the half-span (the fit used by elastic_refine), and searched again on that mesh:
 so the study pick and the optimized wing can be compared on the same mesh.
 ``--gif DIR --summaries A B ...`` writes one evolution GIF per seed through every stage in order.
 
+``--limit-from-start``: the torque limit is the start design's own peak torque on this stage's mesh, not the budget
+the seed was picked at. A finer mesh reads more torque for the same outline; this way the seed, as it is, sets the
+limit, nothing is cut to get back under a coarse-mesh number, and every accepted move raises thrust without raising
+torque past where the seed started.
+
 ``--search-mesh`` (first stage): search on the 8 x 4 mesh every atlas wing is compared on, starting from the seed
 exactly as solved (its own stations, straight segments), so the result can only match or beat it; with ``--curve N``
 the outline is instead a PCHIP curve through N control chords sampled at 9 stations. The time step is halved up to
@@ -248,6 +253,7 @@ class Search:
         self.span_max = SHEET_M if seed["single_sheet"] else SPAN_LIMITS[1]
         self.step_i, self.rounds, self.max_rounds = 0, 0, max_rounds
         self.current, self.history, self.done, self.note = None, [], False, ""
+        self.limit_rule = f"budget the seed was picked at ({self.budget:g} N·m)"
 
     def score(self, rec):
         if rec is None or rec["status"] not in ("ok", "verified") or rec["thrust"] is None or rec["torque"] is None:
@@ -294,7 +300,8 @@ class Search:
     def summary(self):
         c, f = self.seed["case"], self.current or {}
         start = self.history[0] if self.history else {}
-        return {"id": self.seed["id"], "budget_Nm": self.budget, "single_sheet": self.seed["single_sheet"],
+        return {"id": self.seed["id"], "budget_Nm": self.budget, "limit_rule": self.limit_rule,
+                "picked_budget_Nm": self.seed["budget"], "single_sheet": self.seed["single_sheet"],
                 "freq": self.seed.get("freq", 1.0),
                 "source": {"key": c["key"], "chords_mm": c["chords_mm"], "half_span_mm": c["half_span_mm"],
                            "thrust_N": c["thrust_N"], "torque_Nm": c["torque_Nm"]},
@@ -402,6 +409,8 @@ def main(argv=None) -> int:
     ap.add_argument("--top", type=int, default=1, help="seed this many of the best single-sheet wings per budget (default 1)")
     ap.add_argument("--exclude", nargs="*", default=[], help="skip seed wings whose key starts with any of these prefixes")
     ap.add_argument("--dry", action="store_true", help="list the seeds and the first round's size, solve nothing")
+    ap.add_argument("--limit-from-start", action="store_true",
+                    help="torque limit = the start design's peak torque on this mesh (no cutting back to the coarse budget)")
     a = ap.parse_args(argv)
     if a.gif:
         for p in write_gifs(a.summaries, a.gif):
@@ -493,6 +502,10 @@ def main(argv=None) -> int:
             start_tag = "start (smooth-curve fit of the study pick)" if a.curve and not a.search_mesh else "start (same outline, tripled stations)"
         starts = solve_all(pool, [s.task(s.ctrl, s.span, start_tag) for s in searches])
         for s, r in zip(searches, starts):
+            if a.limit_from_start and s.score(r) is not None:
+                s.budget = r["torque"]
+                s.limit_rule = (f"start torque on {s.numerics['span_panels']} x {s.numerics['chord_panels']} "
+                                f"({r['torque']:.4f} N·m; seed picked at {s.seed['budget']:g} N·m)")
             s.current = r
             s.history.append({"round": 0, **r, "score": s.score(r)})
             if s.score(r) is None:
