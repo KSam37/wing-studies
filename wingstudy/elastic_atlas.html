@@ -226,6 +226,11 @@ table.cov .cov-n{font-size:1.15em;font-weight:600;font-variant-numeric:tabular-n
           <span class="span2"><input type="range" id="sp-lo-r" step="1" aria-label="Minimum half-span"><input type="range" id="sp-hi-r" step="1" aria-label="Maximum half-span"></span>
           <input type="number" id="sp-hi" step="5" style="width:64px" aria-label="Maximum half-span (mm)"><span class="tiny muted">mm</span>
           <button class="chip" id="sp-all">All spans</button></div></div>
+        <div class="frow"><span class="fl">Root chord</span><div class="chips">
+          <input type="number" id="rt-lo" step="5" style="width:64px" aria-label="Minimum root chord (mm)">
+          <span class="span2"><input type="range" id="rt-lo-r" step="1" aria-label="Minimum root chord"><input type="range" id="rt-hi-r" step="1" aria-label="Maximum root chord"></span>
+          <input type="number" id="rt-hi" step="5" style="width:64px" aria-label="Maximum root chord (mm)"><span class="tiny muted">mm</span>
+          <button class="chip" id="rt-all">All roots</button></div></div>
         <div class="frow"><span class="fl">Strouhal number</span><div class="chips">
           <input type="number" id="st-lo" step="0.05" style="width:64px" aria-label="Minimum Strouhal number">
           <span class="span2"><input type="range" id="st-lo-r" step="0.01" aria-label="Minimum Strouhal number"><input type="range" id="st-hi-r" step="0.01" aria-label="Maximum Strouhal number"></span>
@@ -796,6 +801,10 @@ const SPAN_LIM=(()=>{let a=Infinity,b=-Infinity;for(let i=0;i<N;i++){const v=SPA
 M.spLo=SPAN_LIM[0];M.spHi=SPAN_LIM[1];M.until=TL.length-1;
 const ST_LIM=(()=>{let a=Infinity,b=-Infinity;for(let i=0;i<N;i++){const v=ST[i];if(isFinite(v)&&v>0){if(v<a)a=v;if(v>b)b=v}}return [Math.floor(a*100)/100,Math.ceil(b*100)/100]})();
 M.stLo=ST_LIM[0];M.stHi=ST_LIM[1];
+// Root chord range. Rows with no recorded root (some rigid-catalog wings) show only while the range is fully open.
+const RT_LIM=(()=>{let a=Infinity,b=-Infinity;for(let i=0;i<N;i++){const v=ROOT[i];if(isFinite(v)&&v>0){if(v<a)a=v;if(v>b)b=v}}return [Math.floor(a),Math.ceil(b)]})();
+M.rtLo=RT_LIM[0];M.rtHi=RT_LIM[1];
+const rtOpen=()=>M.rtLo<=RT_LIM[0]&&M.rtHi>=RT_LIM[1];
 function stSync(){$('#st-lo').value=M.stLo.toFixed(2);$('#st-hi').value=M.stHi.toFixed(2);$('#st-lo-r').value=M.stLo;$('#st-hi-r').value=M.stHi}
 const WIN_ROWS=new Map(); D.winners.forEach(w=>{if(w.row!=null)WIN_ROWS.set(w.row,w)});
 // Final variants. A search row is a step on the way unless it is a search winner, the end of a lineage, a
@@ -816,9 +825,10 @@ function initMapControls(){
   $('#f-fav').onclick=()=>{M.favOnly=!M.favOnly;M.view=null;drawMap()};
   $('#f-steps').onclick=()=>{M.steps=!M.steps;M.view=null;drawMap()};
   $('#f-pwr').onclick=()=>{PWR.map=!PWR.map;M.view=null;drawMap()};
-  $('#f-reset').onclick=()=>{tlStop();Object.assign(M,mapDefaults(),{spLo:SPAN_LIM[0],spHi:SPAN_LIM[1],stLo:ST_LIM[0],stHi:ST_LIM[1],until:TL.length-1,view:null});spSync();stSync();
+  $('#f-reset').onclick=()=>{tlStop();Object.assign(M,mapDefaults(),{spLo:SPAN_LIM[0],spHi:SPAN_LIM[1],rtLo:RT_LIM[0],rtHi:RT_LIM[1],stLo:ST_LIM[0],stHi:ST_LIM[1],until:TL.length-1,view:null});spSync();rtSync();stSync();
     drawMap()};
   initTimeline();
+  function rtSync(){$('#rt-lo').value=M.rtLo;$('#rt-hi').value=M.rtHi;$('#rt-lo-r').value=M.rtLo;$('#rt-hi-r').value=M.rtHi}
   const spSync=()=>{$('#sp-lo').value=M.spLo;$('#sp-hi').value=M.spHi;$('#sp-lo-r').value=M.spLo;$('#sp-hi-r').value=M.spHi};
   for(const id of ['sp-lo','sp-hi','sp-lo-r','sp-hi-r']){const el=$('#'+id);el.min=SPAN_LIM[0];el.max=SPAN_LIM[1];
     el.oninput=()=>{let v=+el.value;if(!isFinite(v))return;v=Math.max(SPAN_LIM[0],Math.min(SPAN_LIM[1],v));
@@ -832,6 +842,12 @@ function initMapControls(){
   stSync();
   $('#sp-all').onclick=()=>{M.spLo=SPAN_LIM[0];M.spHi=SPAN_LIM[1];spSync();M.view=null;drawMap()};
   spSync();
+  for(const id of ['rt-lo','rt-hi','rt-lo-r','rt-hi-r']){const el=$('#'+id);el.min=RT_LIM[0];el.max=RT_LIM[1];
+    el.oninput=()=>{let v=+el.value;if(!isFinite(v))return;v=Math.max(RT_LIM[0],Math.min(RT_LIM[1],v));
+      if(id.startsWith('rt-lo'))M.rtLo=Math.min(v,M.rtHi);else M.rtHi=Math.max(v,M.rtLo);
+      rtSync();M.view=null;drawMap()}}
+  $('#rt-all').onclick=()=>{M.rtLo=RT_LIM[0];M.rtHi=RT_LIM[1];rtSync();M.view=null;drawMap()};
+  rtSync();
 }
 // Timeline: show only the wings run up to the chosen step. Moving it keeps the current view, so
 // the map fills in in place; Play steps from the first study to the last.
@@ -887,6 +903,7 @@ function filtered(){
     if(!M.steps&&STEP_ROW(i)&&i!==M.sel)continue;
     if(!M.lim.has(C.Q[i]>LIM?1:0))continue;
     if(SPAN[i]<M.spLo-0.5||SPAN[i]>M.spHi+0.5)continue;
+    if(!rtOpen()&&!(ROOT[i]>=M.rtLo-0.5&&ROOT[i]<=M.rtHi+0.5))continue;
     if(TL.length&&TIME[i]>TL[M.until].t)continue;
     if(ST[i]<M.stLo-1e-6||ST[i]>M.stHi+1e-6)continue;
     const x=gx(i),y=gy(i); if(x==null||y==null||!isFinite(x)||!isFinite(y))continue;
