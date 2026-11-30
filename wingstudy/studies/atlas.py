@@ -393,6 +393,53 @@ def merge_optimized_search_mesh(D: dict, data: dict | None) -> int:
     return added
 
 
+def merge_test_wings(D: dict, data: dict | None) -> int:
+    """The three wings chosen to build, solved as built at every frequency (wingstudy.test_wings --sweep), as map rows.
+
+    One row per wing, frequency, structural model (chordwise; spanwise with the rod) and mesh (8 x 4; 21 x 12).
+    ``D["test_wing_rows"]`` maps each row to its wing's role, so the map draws these rows as stars.
+    """
+    if not data or not data.get("rows"):
+        return 0
+    cols = D["cols"]
+    if D.get("catalog") and "end" not in D["catalog"]:
+        D["catalog"]["end"] = len(cols["s"])
+    keyrow = {k: r for r, k in enumerate(cols["k"])}
+    sid = len(D["studies"])
+    D["studies"].append({"id": "test-wings", "label": "Wings to build: the three test wings against frequency",
+                         "short": "Wings to build", "kind": "rerun", "planned": True,
+                         "about": "The top, middle and poor wings chosen to build, as built (outline and half-span fixed), "
+                                  "at " + ", ".join(f"{f:g}" for f in data.get("freqs", [])) + " Hz on 8 x 4 and 21 x 12, "
+                                  "chordwise and spanwise with a 5/3 mm carbon rod (wingstudy.test_wings --sweep).",
+                         **({"run_date": data["updated"]} if data.get("updated") else {})})
+    notes, meshes, outlines = D.setdefault("row_notes", {}), D.setdefault("row_mesh", {}), D.setdefault("row_outline", {})
+    tw = D.setdefault("test_wing_rows", {})
+    added = 0
+    for r in data["rows"]:
+        if r.get("status") not in ("verified", "uncertain") or not r.get("key") or r["key"] in keyrow \
+                or not (_finite(r.get("thrust")) and _finite(r.get("torque"))):
+            continue
+        spanwise = r["structure"] == "spanwise"
+        row = len(cols["s"])
+        vals = {"s": sid, "m": _model(D, "t0.50r" if spanwise else "t0.50", r["structure"]), "f": _index(D["freqs"], r["freq"]),
+                "T": r["thrust"], "Q": r["torque"], "H": r["half_span_mm"], "W": r.get("tip_twist"),
+                "S": _index(D["statuses"], r["status"]), "src": SRC_STUDY, "k": r["key"], "obj": 0}
+        for k in cols:
+            if k == "C":
+                cols["C"].extend(_resample(r["chords_mm"], S.NODES))
+            else:
+                cols[k].append(vals.get(k))
+        keyrow[r["key"]] = row
+        meshes[str(row)] = "8 × 4" if r["mesh"] == "8x4" else "21 × 12"
+        outlines[str(row)] = list(r["chords_mm"])
+        tw[str(row)] = r["role"]
+        notes[str(row)] = (f"Wing to build: {r['role']} {r['id']}, as built ({r['half_span_mm']:.0f} mm), at {r['freq']:g} Hz, "
+                           + ("spanwise with the 5/3 mm rod" if spanwise else "chordwise, rigid leading edge")
+                           + f", {meshes[str(row)]} mesh")
+        added += 1
+    return added
+
+
 def merge_freq_explore(D: dict, data: dict | None) -> int:
     """The top FAAV shapes at higher frequencies on 8 x 4 (wingstudy.freq_explore) as map rows.
 

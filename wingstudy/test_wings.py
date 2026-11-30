@@ -22,8 +22,18 @@ build is sized to B at 1 Hz and judged there. Eligible: at 1 Hz, reaches 0.95 B 
   poor     lowest 1 Hz thrust.
 Share = thrust / best thrust in the pool at each frequency, shown for information (None where the wing does not
 solve within the budget at that frequency).
-Each pick's fine-mesh optimization (refine_top stage 1 then the stage 2 smooth-curve fit, 1 Hz, budget B) is read from
-atlas/refine-top/*/stage2.json or OUT/stage2 (OUT/stage1 while stage 2 runs).
+Each pick's fine-mesh design is read from atlas/refine-top/*/stage2.json or OUT/stage2*/ (OUT/stage1* while stage 2
+runs): the top wing is optimized (refine_top stage 1, then the stage 2 smooth-curve search), while ``--smooth KEY...``
+only curve-fits the middle and poor wings: a PCHIP through 6 control chords fitted to the 8 x 4 outline, on 21 x 12,
+with the half-span (shape fixed) resized until peak torque is B at 1 Hz (OUT/stage2-curve-fit/summary.json).
+
+``--sweep`` solves each pick's design, outline and half-span fixed as built, at every frequency with two structural
+models and two meshes (OUT/sweep.json, copied to atlas/test-wings-sweep.json):
+  chordwise  the FAAV model: 0.5 mm sheet pivoting on a rigid leading edge, sheet torsion only;
+  spanwise   the same sheet behind a 5/3 mm carbon tube (elastic_campaign.ROD_5x3) that bends along the span
+             (finite rotations, studies.run.SPANWISE_OPTIONS); the sheet pitches freely behind the rod;
+  8 x 4      the atlas's search mesh, the baseline every atlas wing is compared on;
+  21 x 12    the fine mesh. Both solve the same outline (its own stations).
 """
 from __future__ import annotations
 
@@ -109,7 +119,7 @@ def thin_mm(ch, span, c0=30.0):
 
 def _optimized(key8: str, out: Path):
     import glob
-    for path, stage in [(p, "stage 2 (smooth curve, 21 x 12)") for p in sorted(glob.glob(str(S.ROOT / "atlas" / "refine-top" / "*" / "stage2.json")))] +                        [(p, "stage 2 (smooth curve, 21 x 12)") for p in sorted(out.glob("stage2*/summary.json"))] +                        [(p, "stage 1 only (21 x 4); stage 2 running") for p in sorted(out.glob("stage1*/summary.json"))]:
+    for path, stage in [(out / "stage2-curve-fit" / "summary.json", "curve fit only (21 x 12)")] + [(p, "stage 2 (smooth curve, 21 x 12)") for p in sorted(glob.glob(str(S.ROOT / "atlas" / "refine-top" / "*" / "stage2.json")))] +                        [(p, "stage 2 (smooth curve, 21 x 12)") for p in sorted(out.glob("stage2*/summary.json")) if p.parent.name != "stage2-curve-fit"] +                        [(p, "stage 1 only (21 x 4); stage 2 running") for p in sorted(out.glob("stage1*/summary.json"))]:
         if not Path(path).exists():
             continue
         for x in S.read_json(path)["seeds"]:
@@ -165,6 +175,108 @@ def pick(out: Path, budget: float) -> dict:
             "updated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "picks": picks}
 
 
+CURVE = 6
+
+
+def smooth(out: Path, keys, budget: float, workers: int) -> None:
+    """Curve fit only: PCHIP through CURVE control chords fitted to each 8 x 4 outline, half-span resized to budget."""
+    R = S.read_json(out / "results.json")
+    tasks = []
+    for k in keys:
+        w = next(w for w in R["shapes"] if w["id"] == k)
+        p1 = next(p for p in w["points"] if abs(p["freq"] - 1.0) < 1e-9)
+        root = w["chords_mm"][0] / 1000
+        ctrl = RT.fit_curve(w["chords_mm"], CURVE)
+        num = RT.numerics_for(21, 12, "pchip", 1.0, root)
+        span = p1["half_span_mm"] / 1000
+        tasks.append({"key": ER.key_of("t0.50", ctrl, span, num) + f"-B{budget:g}", "model": "t0.50", "ctrl": ctrl, "span": span,
+                      "numerics": num, "budget": budget, "span_max": SHEET_M, "span_guess": round(span * 0.93, 4), "_w": w, "_p1": p1})
+    d = out / "stage2-curve-fit"
+    d.mkdir(parents=True, exist_ok=True)
+    with ProcessPoolExecutor(max_workers=min(workers, len(tasks))) as pool:
+        res = list(pool.map(_project, [{k: v for k, v in t.items() if not k.startswith("_")} for t in tasks]))
+    seeds = []
+    for t, r in zip(tasks, res):
+        z = r["matched"] or {}
+        w, p1 = t["_w"], t["_p1"]
+        print(f"{w['id']}: fixed {r['fixed'].get('thrust')} N at {r['fixed'].get('torque')} N·m, {1000 * t['span']:.0f} mm -> "
+              f"{z.get('thrust')} N at {z.get('torque')} N·m ({r['solves']} solves)")
+        seeds.append({"id": f"B1-sheet-{w['id']}", "budget_Nm": budget, "single_sheet": True, "freq": 1.0, "kind": "curve fit",
+                      "source": {"key": w["key"], "chords_mm": w["chords_mm"], "half_span_mm": p1["half_span_mm"],
+                                 "thrust_N": p1["thrust"], "torque_Nm": p1["torque"]},
+                      "numerics": t["numerics"], "fixed": r["fixed"], "final": z or None,
+                      "final_chords_mm": RT.outline_mm(t["ctrl"], t["numerics"]) if z else None,
+                      "note": f"curve fit only ({CURVE} control chords), half-span resized to {budget:g} N·m at 1 Hz"})
+    S.write_json(d / "summary.json", {"curve": CURVE, "chord_panels": 12, "updated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
+                                      "seeds": seeds})
+
+
+def _sweep_task(design: dict, f: float, structure: str, mesh: str) -> dict:
+    import hashlib
+    from .elastic_campaign import PLAIN_WEAVE, ROD_5x3
+    from .studies.run import SPANWISE_OPTIONS, TEMPLATE_CASE
+    ch = design["chords_mm"]
+    sp, cp = (8, 4) if mesh == "8x4" else (21, 12)
+    t = {"level": "t0.50" if structure == "chordwise" else "t0.50r", "freq": f, "chords": [round(c / 1000, 6) for c in ch],
+         "half_span": round(design["half_span_mm"] / 1000, 6),
+         "elastic_options": dict(SPANWISE_OPTIONS) if structure == "spanwise" else {},
+         "thickness_mm": 0.5, "rod": ROD_5x3 if structure == "spanwise" else None, "material": PLAIN_WEAVE, "template": TEMPLATE_CASE,
+         "steps_per_cycle": 50, "cycles": 4, "span_panels": sp, "chord_panels": cp, "dt_refinements": [1, 2, 4], "numerics": mesh,
+         "dt_divisor": None}
+    t["key"] = hashlib.sha1(json.dumps(t, sort_keys=True).encode()).hexdigest()[:20]
+    return t
+
+
+def sweep(out: Path, workers: int) -> dict:
+    from .elastic_campaign import _evaluate
+    P = S.read_json(S.ROOT / "atlas" / "test-wings.json")
+    F = P["freqs"]
+    jobs = []
+    for x in P["picks"]:
+        o = x["optimized"]
+        if not o or not o["stage"].startswith(("stage 2", "curve fit")):
+            print(f"{x['role']} {x['id']}: no final design yet, skipped")
+            continue
+        d = {"chords_mm": o["chords_mm"], "half_span_mm": o["half_span_mm"]}
+        for st in ("chordwise", "spanwise"):
+            for mesh in ("8x4", "21x12"):
+                for f in F:
+                    jobs.append((x, st, mesh, f, _sweep_task(d, f, st, mesh)))
+    cache_path, cache = out / "sweep-cache.jsonl", {}
+    if cache_path.exists():
+        for line in cache_path.read_text(encoding="utf-8").splitlines():
+            if line.strip():
+                r = json.loads(line)
+                cache[r["key"]] = r
+    todo = [t for *_, t in jobs if t["key"] not in cache]
+    todo.sort(key=lambda t: -(t["span_panels"] * t["chord_panels"] * (2 if t["elastic_options"] else 1)))
+    print(time.strftime("%H:%M:%S"), f"{len(jobs)} solves, {len(todo)} to run", flush=True)
+    keep = ("key", "status", "thrust", "torque", "tip_twist", "rms_lift", "spread_pct", "dt", "elapsed", "error")
+    if todo:
+        with ProcessPoolExecutor(max_workers=workers) as pool, cache_path.open("a", encoding="utf-8") as fh:
+            for r in pool.map(_evaluate, todo):
+                r = {k: v for k, v in r.items() if k in keep}
+                cache[r["key"]] = r
+                fh.write(json.dumps(r) + "\n")
+                fh.flush()
+                print(time.strftime("%H:%M:%S"), r["key"][:10], r["status"], r.get("thrust"), r.get("torque"), flush=True)
+    rows = []
+    for x, st, mesh, f, t in jobs:
+        r = cache.get(t["key"]) or {}
+        rows.append({"role": x["role"], "id": x["id"], "key": t["key"], "structure": st, "mesh": mesh, "freq": f,
+                     "status": r.get("status"), "chords_mm": x["optimized"]["chords_mm"],
+                     "thrust": r.get("thrust"), "torque": r.get("torque"), "tip_twist": r.get("tip_twist"),
+                     "half_span_mm": x["optimized"]["half_span_mm"]})
+    res = {"freqs": F, "models": {"chordwise": "0.5 mm sheet pivoting on a rigid leading edge (FAAV model)",
+                                  "spanwise": "0.5 mm sheet behind a 5/3 mm carbon tube that bends along the span"},
+           "meshes": {"8x4": "8 x 4 panels (atlas baseline)", "21x12": "21 x 12 panels"},
+           "steps": "50 steps per cycle, 4 cycles, time step halved up to twice until verified",
+           "updated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "rows": rows}
+    S.write_json(out / "sweep.json", res)
+    S.write_json(S.ROOT / "atlas" / "test-wings-sweep.json", res)
+    return res
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="python -m wingstudy.test_wings", description=__doc__.split("\n\n")[0])
     ap.add_argument("--budget", type=float, default=1.0)
@@ -175,7 +287,15 @@ def main(argv=None) -> int:
     ap.add_argument("--out", type=Path, default=OUT)
     ap.add_argument("--dry", action="store_true")
     ap.add_argument("--pick", action="store_true", help="apply the selection rules to OUT/results.json; write atlas/test-wings.json")
+    ap.add_argument("--smooth", nargs="*", help="curve-fit these picks (ids) on 21 x 12 and resize their half-span to the budget")
+    ap.add_argument("--sweep", action="store_true", help="solve every pick's final design at each frequency, both models and meshes")
     a = ap.parse_args(argv)
+    if a.smooth:
+        smooth(a.out, a.smooth, a.budget, a.workers)
+        return 0
+    if a.sweep:
+        sweep(a.out, a.workers)
+        return 0
     if a.pick:
         P = pick(a.out, a.budget)
         S.write_json(S.ROOT / "atlas" / "test-wings.json", P)

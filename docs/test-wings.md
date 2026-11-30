@@ -1,6 +1,6 @@
 # Wings chosen to build
 
-Three FAAV wings (0.5 mm carbon sheet on a stiff leading edge) for the experiment: a top, a middle and a poor performer at a 1 N·m peak-torque budget, judged at 1 Hz. They are sized to 1 N·m at 1 Hz, so at higher frequencies the same built wing runs above 1 N·m. The Top performing wings tab lists them, with cut files, under "Wings chosen to build".
+Three FAAV wings (0.5 mm carbon sheet on a stiff leading edge) for the experiment: a top, a middle and a poor performer at a 1 N·m peak-torque budget, judged at 1 Hz. They are sized to 1 N·m at 1 Hz, so at higher frequencies the same built wing runs above 1 N·m. The Wings to build tab in the atlas lists them with cut files and plots each one against frequency. On the Wing map they are the stars.
 
 Reproduce: `python -m wingstudy.test_wings` (the sweep, about 40 minutes on 21 workers), then `python -m wingstudy.test_wings --pick` (writes `atlas/test-wings.json`).
 
@@ -34,7 +34,34 @@ The ranking holds to 1.25 Hz and is mostly reshuffled by 2 Hz. At 2 Hz and 1 N·
 
 The model holds the leading edge rigid, so it cannot say how much a long, thin outboard section bends. The Top tab lists, for each pick, the length of span where the chord is under 30 mm. The poor wing has none (its tip is 80 mm wide), so the set brackets this question.
 
-## Optimization
+## Final designs
+
+The rules pick outlines from the 8 × 4 atlas. The outlines cut from sheet come from a second step on the finer 21 × 12 mesh, at 1 Hz and ≤ 1 N·m:
+
+- **Top:** full optimization. Stage 1 is a pattern search on 22 stations (21 × 4 panels). Stage 2 re-solves on 21 × 12, refits the outline as a 6-point smooth curve, and searches again.
+- **Middle and poor:** curve fit only. A smooth curve through 6 control chords is fitted to the 8 × 4 outline and solved on 21 × 12, and the half-span is resized until peak torque is 1 N·m. This keeps them where the rules placed them: rounded copies of the chosen outlines, not optimized wings.
+
+| Wing | 8 × 4 at 1 Hz | Final design, 21 × 12 at 1 Hz |
+|---|---|---|
+| Top 8a3e8172 | 2.89 N, 400 mm | running |
+| Middle 3530339b | 2.57 N, 342 mm | 2.37 N at 0.998 N·m, 316 mm (curve fit) |
+| Poor 7dac0faa | 2.22 N, 336 mm | 2.18 N at 0.998 N·m, 306 mm (curve fit) |
+
+The finer mesh gives about 12–20 % more torque for the same outline, so a design resized to 1 N·m on 21 × 12 is shorter than on 8 × 4 and makes less thrust there. Compare thrust only between results on the same mesh.
+
+Reproduce: `python -m wingstudy.test_wings --smooth 3530339b 7dac0faa`; for the top wing, `python -m wingstudy.refine_top` stage 1 and stage 2 (commands in `wingstudy/test_wings.py`); then `--pick`.
+
+## Frequency sweep and spanwise flexion
+
+`python -m wingstudy.test_wings --sweep` solves each final design as built (outline and half-span fixed) at 0.75, 1, 1.25, 1.5 and 2 Hz with two structural models on two meshes, 60 solves per wing:
+
+- **Chordwise:** the atlas model. A 0.5 mm sheet pivots on a rigid leading edge and only the sheet twists.
+- **Spanwise + rod:** the same sheet behind a 5/3 mm carbon tube that bends along the span (finite rotations). The sheet pitches freely behind the rod.
+- **8 × 4** is the atlas baseline; **21 × 12** is the fine mesh. Both solve the same outline.
+
+The output is `atlas/test-wings-sweep.json`. The Wings to build tab plots thrust and torque against frequency for each wing, 8 × 4 against 21 × 12 and chordwise against spanwise, and tabulates how much spanwise flexion changes each wing's thrust and torque.
+
+## How the optimization can lower thrust
 
 Each pick then gets the fine-mesh optimization at 1 Hz and ≤ 1 N·m:
 

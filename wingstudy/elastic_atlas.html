@@ -137,7 +137,7 @@ canvas#map{display:block;width:100%;height:560px;cursor:crosshair;touch-action:n
 .wgrid{display:grid;gap:10px}
 .wcell{background:var(--surface-2);border-radius:10px;padding:8px 10px;cursor:pointer;border:1px solid transparent;min-width:0;position:relative}
 .hbtn{position:absolute;top:4px;right:6px;border:0;background:none;font-size:20px;line-height:1;cursor:pointer;color:var(--text-2);padding:2px 4px}
-.hbtn:hover{color:#e8a317}.hbtn.on{color:#e8a317}.hbtn:disabled{cursor:default}
+.hbtn:hover{color:var(--s8)}.hbtn.on{color:var(--s8)}.hbtn:disabled{cursor:default}
 .wcell:hover{border-color:var(--axis)}
 .wcell.best{border-color:var(--accent)}
 .wcell .t{font-size:12.5px;color:var(--text-2)}
@@ -182,6 +182,7 @@ table.cov .cov-n{font-size:1.15em;font-weight:600;font-variant-numeric:tabular-n
   <h1><a href="../" class="home" title="FAAV Wing Studies home">FAAV</a> Wing Atlas</h1>
   <nav id="nav">
     <button data-t="overview" class="on">Overview</button>
+    <button data-t="build">Wings to build</button>
     <button data-t="map">Wing map</button>
     <button data-t="opt">Optimized shapes</button>
     <button data-t="winners">Top performing wings</button>
@@ -194,9 +195,10 @@ table.cov .cov-n{font-size:1.15em;font-weight:600;font-variant-numeric:tabular-n
 </div></header>
 <main>
 <section class="tab on" id="t-overview"></section>
+<section class="tab" id="t-build"></section>
 <section class="tab" id="t-map">
   <h2>Every simulated wing</h2>
-  <p class="lede">Each dot is one design. Scroll to zoom, drag to pan, double-click to reset. Hover for the outline; click for details and, where rendered, the Ptera animation. ★ = favourite.</p>
+  <p class="lede">Each dot is one design. Scroll to zoom, drag to pan, double-click to reset. Hover for the outline; click for details and, where rendered, the Ptera animation. ★ = one of the three wings to build (Wings to build tab); a ringed dot = a wing you hearted (♥, saved in this browser).</p>
   <div class="card filters">
     <div class="ctl viewbar">
       <span class="fh">View</span>
@@ -204,7 +206,7 @@ table.cov .cov-n{font-size:1.15em;font-weight:600;font-variant-numeric:tabular-n
       <label>Y <select id="ax-y"></select></label>
       <label>Colour by <select id="colorby"><option value="freq">frequency</option><option value="span">half-span (gradient)</option><option value="tq">thrust / torque (gradient)</option><option value="bc">model (leading edge)</option><option value="thk">sheet thickness</option><option value="method">search method</option></select></label>
       <button class="chip" id="f-faav" aria-pressed="true" title="Colour only the wing that was built (0.5 mm carbon sheet, chordwise elasticity, pivoting freely on a stiff leading edge that neither bends nor twists); every other wing is drawn in grey behind it. Nothing is hidden.">Highlight FAAV build</button>
-      <button class="chip off" id="f-fav" aria-pressed="false" title="Only designs starred as favourites (shared and your own)">★ Favourites</button>
+      <button class="chip off" id="f-fav" aria-pressed="false" title="Only designs you hearted as favourites (shared and your own)">♥ Favourites</button>
       <button class="chip off" id="f-steps" aria-pressed="false" title="Searches solve many wings on the way to their result. By default the map shows each search's final variants only (search winners, the end of every lineage, the campaign winners and the optimized standouts), plus favourites. Turn this on to show every wing every search solved, trial and intermediate steps included.">Show every search step</button>
       <button class="chip off" id="f-pwr" aria-pressed="false" title="Hide wings whose estimated peak power (peak torque × 3.29·f) is over the motor's share for one wing. Set the motor power, drivetrain efficiency and wings per motor on the Top performing wings tab (default 67 W × 70 % ÷ 2 = 23.5 W).">Motor power limit</button>
       <span style="flex:1"></span>
@@ -508,8 +510,8 @@ function lineChart({series,links=[],cats=null,xlabel='',ylabel='',w=460,h=250,ym
   g+=`<text x="${(w+m.l)/2}" y="${h-4}" text-anchor="middle">${xlabel}</text><text transform="translate(12 ${(h-m.b+m.t)/2}) rotate(-90)" text-anchor="middle">${ylabel}</text>`;
   for(const link of links)g+=`<line x1="${X(link[0].x)}" y1="${Y(link[0].y)}" x2="${X(link[1].x)}" y2="${Y(link[1].y)}" stroke="var(--muted)" stroke-dasharray="4 4" stroke-opacity=".5"/>`;
   for(const s of series){const pts=s.points.filter(p=>p.y!=null);
-    if(s.line!==false)g+=`<polyline fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round" points="${pts.map(p=>X(cats?p.x:p.x).toFixed(1)+','+Y(p.y).toFixed(1)).join(' ')}"/>`;
-    for(const p of pts){g+=p.hollow?`<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="4" fill="var(--surface)" stroke="${s.color}" stroke-width="2"/>`:`<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="4" fill="${s.color}" stroke="var(--surface)" stroke-width="2"/>`;
+    if(s.line!==false)g+=`<polyline fill="none" stroke="${s.color}" stroke-width="2" stroke-linejoin="round"${s.dash?' stroke-dasharray="6 4"':''} points="${pts.map(p=>X(cats?p.x:p.x).toFixed(1)+','+Y(p.y).toFixed(1)).join(' ')}"/>`;
+    for(const p of pts){g+=(p.hollow||s.dash)?`<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="4" fill="var(--surface)" stroke="${s.color}" stroke-width="2"/>`:`<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="4" fill="${s.color}" stroke="var(--surface)" stroke-width="2"/>`;
       if(p.range)g+=`<line x1="${X(p.x)}" x2="${X(p.x)}" y1="${Y(p.range[0])}" y2="${Y(p.range[1])}" stroke="${s.color}" stroke-width="2"/>`;
       g+=`<circle class="hit" ${p.pairKey?`data-span-pair="${esc(p.pairKey)}" style="cursor:pointer"`:""} ${Number.isInteger(p.row)?`data-row="${p.row}" style="cursor:pointer"`:""} cx="${X(p.x)}" cy="${Y(p.y)}" r="11" fill="transparent" data-tip="${esc(p.tip||`${s.name}: ${fmt(p.y)}`)}"/>`}}
   return `<svg viewBox="0 0 ${w} ${h}" width="100%" style="display:block" role="img">${g}</svg>`;
@@ -770,13 +772,13 @@ const CONV=new Map();for(const st of D.convergence||[])for(const w of st.wings)i
 function convRow(i){const c=CONV.get(C.k[i]);if(!c)return '';const t=c.thrust||{},q=c.torque||{},b=c.levels.base||{},f=c.levels.fine||{};
   return `<div>Convergence</div><div class="small">${t.behaviour?`<b>${t.behaviour}</b> under refinement`:'partly solved'}${t.extrapolated!=null?` · extrapolated thrust ${fmt(t.extrapolated,3)} N (base ${t.base_error_pct>=0?'+':''}${fmt(t.base_error_pct,1)}%, GCI ${fmt(t.gci_pct,1)}%)`:''}${q.base_error_pct!=null?` · torque base ${q.base_error_pct>=0?'+':''}${fmt(q.base_error_pct,1)}%`:''}${f.thrust_N!=null?`<br><span class="muted">fine 18 × 9 / 112: ${fmt(f.thrust_N,3)} N at ${fmt(f.torque_Nm,3)} N·m · ${esc(c.study)}</span>`:''}</div>`}
 const FAVC='#e8a317';
-// One-click star for cards: shared favourites show a filled star that cannot be removed here.
+// One-click heart for cards: shared favourites show a filled heart that cannot be removed here.
 function heartBtn(i){const k=C.k[i];if(isCat(i))return '';const sh=SHARED_FAV.has(k),on=sh||isFav(k);
-  return `<button class="hbtn${on?' on':''}" aria-pressed="${on}" ${sh?'disabled ':''}title="${sh?'Shared favourite (atlas/favorites.json)':on?'Remove from favourites':'Add to favourites (this browser)'}" onclick="event.stopPropagation();toggleFav(${i})">${on?'★':'☆'}</button>`}
+  return `<button class="hbtn${on?' on':''}" aria-pressed="${on}" ${sh?'disabled ':''}title="${sh?'Shared favourite (atlas/favorites.json)':on?'Remove from favourites':'Add to favourites (this browser)'}" onclick="event.stopPropagation();toggleFav(${i})">${on?'♥':'♡'}</button>`}
 const favCmd=keys=>`python -m wingstudy favorite ${keys.join(' ')} --note "…"`;
 function favButton(i){const k=C.k[i];if(isCat(i))return '';
-  if(SHARED_FAV.has(k))return `<span id="fav-btn" class="pill" title="${esc(SHARED_FAV.get(k).note||'')}">★ shared favourite</span>`;
-  return `<button class="iconbtn" id="fav-btn" onclick="toggleFav(${i})" title="Saved in this browser; to share it, add it to atlas/favorites.json">${isFav(k)?'★ Favourite (remove)':'☆ Favourite'}</button>`}
+  if(SHARED_FAV.has(k))return `<span id="fav-btn" class="pill" title="${esc(SHARED_FAV.get(k).note||'')}">♥ shared favourite</span>`;
+  return `<button class="iconbtn" id="fav-btn" onclick="toggleFav(${i})" title="Saved in this browser; to share it, add it to atlas/favorites.json">${isFav(k)?'♥ Favourite (remove)':'♡ Favourite'}</button>`}
 const QUALS=[[0,'Verified / settled'],[1,'Uncertain (hollow)'],[2,'Unverified / unresolved']];
 // Torque penalty lambda (objective bits 2/4/8). A design may have been found by several lambda searches.
 const LAMBDAS=[[2,'0.75 · favours thrust'],[4,'1.25'],[8,'1.75 · favours low torque'],[0,'No λ (other searches, maps, sweeps, reruns)']];
@@ -897,6 +899,8 @@ function filtered(){
   return out;
 }
 const GREYED=i=>M.faav&&!FAAV(i);
+// The three wings chosen to build, solved as built (atlas/test-wings-sweep.json): drawn as stars in the map's colours.
+const TW_ROW=D.test_wing_rows||{},isTW=i=>TW_ROW[i]!=null;
 // Gradients (half-span, thrust per unit torque): a cool-to-warm spectrum, stretched over the 2nd to 98th percentile of the points shown (GRAD, set before each draw).
 const GRADV={span:i=>SPAN[i],tq:i=>C.Q[i]>0?C.T[i]/C.Q[i]:null},GRADL={span:['half-span',v=>Math.round(v)+' mm'],tq:['thrust / torque',v=>fmt(v,2)+' N per N·m']};
 let GRAD=null;
@@ -965,8 +969,12 @@ function paint(){
     else if(FINE(i)){ctx.globalAlpha=g?.35:.95;const q=r+1.3;ctx.fillRect(x-q,y-q,2*q,2*q)}
     else{ctx.globalAlpha=g?.22:.72;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill()}}
   ctx.globalAlpha=1;
-  // favourites: a star (the only marker drawn over the points)
-  for(let k=0;k<VIS.length;k++){const i=VIS[k];if(!isFav(C.k[i]))continue;star(SX[k],SY[k],9,FAVC,surf)}
+  // favourites: the point in its own colour, a little larger and fully opaque, with a thin ring (blends in until zoomed)
+  ctx.lineWidth=1;ctx.strokeStyle=css('--text');
+  for(let k=0;k<VIS.length;k++){const i=VIS[k];if(!isFav(C.k[i])||isTW(i))continue;ctx.globalAlpha=GREYED(i)?.35:1;ctx.fillStyle=colorOf(i);ctx.beginPath();ctx.arc(SX[k],SY[k],r+1,0,7);ctx.fill();ctx.globalAlpha=GREYED(i)?.3:.6;ctx.stroke()}
+  ctx.globalAlpha=1;
+  // the three wings to build: a star in the point's own colour
+  for(let k=0;k<VIS.length;k++){const i=VIS[k];if(!isTW(i))continue;star(SX[k],SY[k],9,colorOf(i),surf)}
   // the selected wing's shape group: a dashed ring on every other visible simulation of the same outline
   if(M.sel!=null&&C.g[M.sel]!=null){const g=C.g[M.sel];ctx.strokeStyle=css('--text');ctx.lineWidth=1.3;ctx.setLineDash([3,3]);
     for(let k=0;k<VIS.length;k++){const i=VIS[k];if(i===M.sel||C.g[i]!==g)continue;ctx.beginPath();ctx.arc(SX[k],SY[k],7,0,7);ctx.stroke()}
@@ -983,7 +991,7 @@ function updateCounts(){
   const lab=M.color==='model'?MATS.map(i=>[modelColor(D.models[i].id),D.models[i].label,i]):M.color==='struct'?STRUCTS.map(([k,l])=>[structColor(k),l,k]):M.color==='bc'?BCS.map(([k,l])=>[bcColor(k),BC_SHORT[k],k]):M.color==='constr'?[...CONSTRS.map(([k,l])=>[constrColor(k),l,k]),[css('--neutral'),'Rigid (no material)','r']]:M.color==='thk'?[...THKS.map((t,k)=>[thkColor(k),t+' mm sheet',k]),[css('--neutral'),'Rigid (no material)','r']]:M.color==='study'?SGROUPS.map(g=>[css(g[2]),g[1],g[0]]):M.color==='method'?METHOD_KEYS.map(([k,l,c])=>[c,l,k]):D.freqs.map((f,i)=>[freqColor(i),f+' Hz',i]);
   const key=i=>M.color==='constr'?(ROD_OF[C.m[i]]??'r'):M.color==='thk'?(THK_OF[C.m[i]]??'r'):M.color==='model'?MAT_OF[C.m[i]]:M.color==='struct'?STRUCT_OF[C.m[i]]:M.color==='bc'?BC_OF[C.m[i]]:M.color==='study'?SGROUP_OF[C.s[i]]:M.color==='method'?methodKey(i):C.f[i];
   const cnt={};let nGrey=0;for(const i of VIS){if(GREYED(i)){nGrey++;continue}const k=key(i);cnt[k]=(cnt[k]||0)+1}
-  setGrad(VIS);$('#map-legend').innerHTML=(GRADV[M.color]&&GRAD?`<span>${GRADL[M.color][0]} <span class="muted">${GRADL[M.color][1](GRAD.lo)}</span> <span style="display:inline-block;width:140px;height:10px;border-radius:2px;vertical-align:middle;background:linear-gradient(90deg,${GRAD.lut.join(',')})"></span> <span class="muted">${GRADL[M.color][1](GRAD.hi)}</span></span>`:'')+lab.filter(l=>!GRADV[M.color]&&cnt[l[2]]).map(([c,l,i])=>`<span><span class="sw" style="background:${c}"></span>${l} <span class="muted">${cnt[i].toLocaleString()}</span></span>`).join('')+(nGrey?`<span><span class="sw" style="background:var(--muted);opacity:.5"></span>Not the FAAV build (other materials and models) <span class="muted">${nGrey.toLocaleString()}</span></span>`:'')+`<span><span style="color:${FAVC}">★</span> favourite</span>${M.x==='span'||M.y==='span'?`<span><span class="sw" style="background:var(--warn);opacity:.35"></span>above the ${SHEET} mm single-sheet limit</span>`:''}`;
+  setGrad(VIS);$('#map-legend').innerHTML=(GRADV[M.color]&&GRAD?`<span>${GRADL[M.color][0]} <span class="muted">${GRADL[M.color][1](GRAD.lo)}</span> <span style="display:inline-block;width:140px;height:10px;border-radius:2px;vertical-align:middle;background:linear-gradient(90deg,${GRAD.lut.join(',')})"></span> <span class="muted">${GRADL[M.color][1](GRAD.hi)}</span></span>`:'')+lab.filter(l=>!GRADV[M.color]&&cnt[l[2]]).map(([c,l,i])=>`<span><span class="sw" style="background:${c}"></span>${l} <span class="muted">${cnt[i].toLocaleString()}</span></span>`).join('')+(nGrey?`<span><span class="sw" style="background:var(--muted);opacity:.5"></span>Not the FAAV build (other materials and models) <span class="muted">${nGrey.toLocaleString()}</span></span>`:'')+(Object.keys(TW_ROW).length?`<span>★ wing to build</span>`:'')+`<span><span style="display:inline-block;width:9px;height:9px;border-radius:50%;border:1px solid var(--text);opacity:.7;vertical-align:middle"></span> favourite (ringed dot)</span>${M.x==='span'||M.y==='span'?`<span><span class="sw" style="background:var(--warn);opacity:.35"></span>above the ${SHEET} mm single-sheet limit</span>`:''}`;
 
   const nF=VIS.filter(i=>isFav(C.k[i])).length;
   const nFine=VIS.filter(i=>FINE(i)&&!isFav(C.k[i])).length,mixed=nFine&&nFine<VIS.length;
@@ -1272,10 +1280,10 @@ function sliceCard(all){
   h+='<div class="grid3" style="margin-top:8px">'+pick.map((i,k)=>topCell(i,{title:`#${k+1} of ${pick.length} · ${fmt(100*(C.T[i]-hi)/hi,0)}% vs best`,best:k===0,spanMax})).join('')+'</div>';
   return h+'</div>'}
 function favouritesCard(){const fs=favList();
-  let h=`<div class="card"><h3>Favourites</h3><p class="small muted" style="max-width:900px">Designs worth building. <b>★ Shared</b>: <code>atlas/favorites.json</code> in the repository. <b>☆ Yours</b>: saved in this browser only; to share one, run the command below and open a pull request with the changed file.</p>`;
-  if(!fs.length)return h+'<p class="small">No favourites yet. Open a design (on the map or here) and press ☆ Favourite.</p></div>';
+  let h=`<div class="card"><h3>Favourites</h3><p class="small muted" style="max-width:900px">Designs worth building. <b>♥ Shared</b>: <code>atlas/favorites.json</code> in the repository. <b>♡ Yours</b>: saved in this browser only; to share one, run the command below and open a pull request with the changed file.</p>`;
+  if(!fs.length)return h+'<p class="small">No favourites yet. Open a design (on the map or here) and press ♡ Favourite.</p></div>';
   const rows=fs.map(f=>[f,KEYROW.get(f.key)]),spanMax=Math.max(450,...rows.filter(r=>r[1]!=null).map(r=>SPAN[r[1]]))*1.02;
-  h+='<div class="grid3">'+rows.map(([f,i])=>i==null?`<div class="wcell"><div class="small"><code>${esc(f.key)}</code></div><div class="t">Not in this atlas build${f.note?`<br>${esc(f.note)}`:''}</div></div>`:topCell(i,{title:`${f.shared?'★ shared':'☆ this browser'}${f.note?' · '+esc(f.note):''}`,spanMax,note:`<span class="tiny muted">${matLabel(C.m[i])} · ${D.freqs[C.f[i]]} Hz${f.added?' · added '+esc(f.added):''}</span>`})).join('')+'</div>';
+  h+='<div class="grid3">'+rows.map(([f,i])=>i==null?`<div class="wcell"><div class="small"><code>${esc(f.key)}</code></div><div class="t">Not in this atlas build${f.note?`<br>${esc(f.note)}`:''}</div></div>`:topCell(i,{title:`${f.shared?'♥ shared':'♡ this browser'}${f.note?' · '+esc(f.note):''}`,spanMax,note:`<span class="tiny muted">${matLabel(C.m[i])} · ${D.freqs[C.f[i]]} Hz${f.added?' · added '+esc(f.added):''}</span>`})).join('')+'</div>';
   const mine=fs.filter(f=>!f.shared).map(f=>f.key);
   if(mine.length)h+=`<p class="small" style="margin-top:8px">Share this browser's ${mine.length}: <code id="fav-cmd">${esc(favCmd(mine))}</code> <button class="iconbtn" style="width:auto;padding:0 8px" onclick="navigator.clipboard&&navigator.clipboard.writeText($('#fav-cmd').textContent)">Copy</button></p>`;
   return h+'</div>'}
@@ -1435,9 +1443,11 @@ function twOutline(x){const o=x.optimized;return o?activeOutline(o.chords_mm,o.h
 function twCut(k){const x=D.test_wings.picks[k],o=x.optimized;
   cutFile(twOutline(x),`${x.role} test wing ${x.id}: ${o?`optimized (${o.stage}), ${fmt(o.thrust,3)} N at ${fmt(o.torque,3)} N·m`:`8 × 4 design, ${fmt(x.thrust,3)} N at ${fmt(x.torque,3)} N·m`}, 1 Hz, half-span ${Math.round(o?o.half_span_mm:x.half_span_mm)} mm, key ${x.key}`,
     `test-wing-${x.role}-${x.id}-${Math.round(o?o.half_span_mm:x.half_span_mm)}mm${o&&o.stage.startsWith('stage 2')?'':'-provisional'}.svg`)}
+const TW_COL={top:'var(--s1)',middle:'var(--s2)',poor:'var(--s3)'};
+const TW_FINAL=o=>!!o&&(o.stage.startsWith('stage 2')||o.stage.startsWith('curve fit'));
 function testWingsCard(){const W=D.test_wings;if(!W)return '';const F=W.freqs;
-  const pct=v=>Math.round(100*v)+'%',cols={top:'var(--good)',middle:'var(--accent)',poor:'var(--bad)'};
-  const rows=W.picks.map((x,k)=>{const o=x.optimized,fin=o&&o.stage.startsWith('stage 2');
+  const pct=v=>Math.round(100*v)+'%',cols=TW_COL;
+  const rows=W.picks.map((x,k)=>{const o=x.optimized,fin=TW_FINAL(o);
     return `<tr><td><b>${x.role}</b><br><code>${x.id}</code><div style="width:190px">${outlineSVG(twOutline(x),{w:190,h:70,color:cols[x.role]||'var(--accent)',labels:true})}</div></td>
     <td class="small" style="min-width:200px;max-width:260px">${esc(x.rule)}</td>
     <td class="n"><b>${fmt(x.thrust,2)} N</b> at ${fmt(x.torque,2)} N·m<br>${Math.round(x.half_span_mm)} mm · ${x.percentile}th pct</td>
@@ -1445,13 +1455,51 @@ function testWingsCard(){const W=D.test_wings;if(!W)return '';const F=W.freqs;
     <td class="n">${Math.round(x.thin_mm)} mm</td>
     <td class="n">${o?`<b>${fmt(o.thrust,2)} N</b> at ${fmt(o.torque,2)} N·m<br>${Math.round(o.half_span_mm)} mm<br><span class="tiny ${fin?'muted':''}">${esc(o.stage)}</span>`:'<span class="muted">not yet</span>'}</td>
     <td><button class="iconbtn" style="width:auto;padding:0 8px" onclick="twCut(${k})" title="Half-wing outline at 1:1 mm, one closed path">⤓ SVG${fin?'':' (provisional)'}</button></td></tr>`}).join('');
-  return `<details class="card" open><summary><b>Wings chosen to build</b> <span class="small muted">${W.picks.map(x=>`${x.role} <code>${x.id}</code>`).join(' · ')}, at ${W.budget_Nm} N·m and ${W.sized_at_hz} Hz</span></summary><p class="small" style="max-width:980px;margin-top:8px">Three FAAV wings for the experiment, each picked by a fixed rule at ${W.sized_at_hz} Hz, where they are sized to ${W.budget_Nm} N·m (at higher frequencies the same built wing runs above that torque).
+  return `<details class="card" open><summary><b>The three wings</b> <span class="small muted">${W.picks.map(x=>`${x.role} <code>${x.id}</code>`).join(' · ')}, at ${W.budget_Nm} N·m and ${W.sized_at_hz} Hz</span></summary><p class="small" style="max-width:980px;margin-top:8px">Three FAAV wings for the experiment, each picked by a fixed rule at ${W.sized_at_hz} Hz, where they are sized to ${W.budget_Nm} N·m (at higher frequencies the same built wing runs above that torque).
     <b>Pool:</b> ${W.pool} distinct one-sheet outlines (the 10 best at every frequency plus a spread of the 1 Hz population), each solved on ${esc(W.mesh)} at ${F.join(', ')} Hz with its half-span resized until peak torque is ${W.budget_Nm} N·m. ${W.eligible} reach 0.95–1 N·m at 1 Hz within one sheet, and the picks come from those. The other frequencies are shown for information.
     <b>Share</b> = thrust ÷ the best wing in the pool at that frequency (best: ${F.map((f,j)=>fmt(W.best[j],2)+' N').join(', ')}). Percentile is within the ${W.population.toLocaleString()} one-sheet FAAV wings at 0.9–1 N·m and 1 Hz.
     <b>Thin edge</b> = span where the chord is under 30 mm; the model holds the leading edge rigid, so it cannot say how much such edges bend.
-    The optimized outline (refine_top stage 1, then the stage 2 smooth-curve fit on 21 × 12, 1 Hz, ≤ ${W.budget_Nm} N·m) replaces the 8 × 4 one once stage 2 finishes; until then the SVG is the 8 × 4 or stage 1 outline and is marked provisional.</p>
-    <div style="overflow-x:auto"><table class="lb small"><tr><th>Wing</th><th>Rule</th><th>8 × 4 at 1 Hz</th>${F.map(f=>`<th>${f} Hz</th>`).join('')}<th>Thin edge</th><th>Optimized</th><th>Cut file</th></tr>${rows}</table></div>
+    <b>Final design:</b> the top wing is optimized further on the fine mesh (refine_top stage 1 on 21 × 4, then the stage 2 smooth-curve search on 21 × 12, 1 Hz, ≤ ${W.budget_Nm} N·m). The middle and poor wings are only curve-fitted: a smooth curve through 6 control chords fitted to their 8 × 4 outline, solved on 21 × 12, with the half-span resized to ${W.budget_Nm} N·m at 1 Hz. Their shape stays where the rules put them, and only the corners are rounded. Until a wing's final design is in, its SVG is the 8 × 4 or stage 1 outline and is marked provisional.</p>
+    <div style="overflow-x:auto"><table class="lb small"><tr><th>Wing</th><th>Rule</th><th>8 × 4 at 1 Hz</th>${F.map(f=>`<th>${f} Hz</th>`).join('')}<th>Thin edge</th><th>Final design (21 × 12)</th><th>Cut file</th></tr>${rows}</table></div>
     <p class="small muted" style="max-width:980px">Is the best 1 Hz wing also best at 2 Hz? Rank correlation of thrust at ${W.budget_Nm} N·m with the 1 Hz ranking: ${F.filter(f=>f!==1).map(f=>`${f} Hz ${fmt(W.rank_corr_vs_1hz[String(f)],2)}`).join(', ')}. The ranking holds to 1.25 Hz and is mostly reshuffled by 2 Hz, where many wings sit at the torsion model's 80° twist limit.</p></details>`}
+// Wings to build: the three test wings, their cut files, and each one's thrust and torque against frequency
+// (atlas/test-wings-sweep.json from wingstudy.test_wings --sweep): the final design, outline and half-span fixed as
+// built, on the 8 x 4 atlas mesh and the 21 x 12 fine mesh, chordwise (rigid leading edge) and spanwise (bending rod).
+function renderBuild(){const W=D.test_wings,SW=D.test_wings_sweep,el=$('#t-build');
+  let h=`<h2>Wings to build</h2>`;
+  if(!W){el.innerHTML=h+'<p class="small">No picks in this snapshot. Run <code>python -m wingstudy.test_wings --pick</code>.</p>';return}
+  h+=`<p class="lede">Three FAAV wings for the experiment, picked by fixed rules from the 8 × 4 atlas at ${W.budget_Nm} N·m and ${W.sized_at_hz} Hz: the top performer, a middle one and a poor one. They are the designs the paper's experiments and model comparisons are built on. Each is drawn as a star on the Wing map.</p>`;
+  h+=testWingsCard();
+  if(!SW||!SW.rows||!SW.rows.length){el.innerHTML=h+'<p class="small muted">The frequency sweep is not in this snapshot yet. Run <code>python -m wingstudy.test_wings --sweep</code>.</p>';return}
+  const F=SW.freqs,roles=W.picks.map(x=>x.role).filter(r=>SW.rows.some(z=>z.role===r));
+  const row=(r,st,m,f)=>SW.rows.find(z=>z.role===r&&z.structure===st&&z.mesh===m&&Math.abs(z.freq-f)<1e-9)||{};
+  const ok=z=>z.thrust!=null&&(z.status==='verified'||z.status==='uncertain');
+  const ML={chordwise:'chordwise',spanwise:'spanwise + rod'},MH={'8x4':'8 × 4','21x12':'21 × 12'};
+  const pick=r=>W.picks.find(x=>x.role===r);
+  const tip=(r,st,m,f)=>{const z=row(r,st,m,f);return `<b>${r} ${pick(r).id}</b> · ${f} Hz<br>${ML[st]}, ${MH[m]}<br>`+(ok(z)?`${fmt(z.thrust,3)} N at ${fmt(z.torque,3)} N·m · ±${fmt(z.tip_twist,0)}° tip twist${z.status==='uncertain'?'<br>uncertain (time-step check did not settle)':''}`:`no result (${esc(z.status||'not run')})`)};
+  const ser=(st,m,q,dash)=>roles.map(r=>({name:`${r} · ${ML[st]} · ${MH[m]}`,color:TW_COL[r],dash,points:F.map(f=>{const z=row(r,st,m,f);return {x:f,y:ok(z)?z[q]:null,tip:tip(r,st,m,f)}})}));
+  const key=(solid,dashed)=>`<div class="legend">${roles.map(r=>`<span><span class="sw" style="background:${TW_COL[r]}"></span>${r} <code>${pick(r).id}</code></span>`).join('')}
+    <span><svg width="26" height="10" style="vertical-align:middle"><line x1="1" x2="25" y1="5" y2="5" stroke="var(--text-2)" stroke-width="2"/></svg> ${solid}</span>
+    <span><svg width="26" height="10" style="vertical-align:middle"><line x1="1" x2="25" y1="5" y2="5" stroke="var(--text-2)" stroke-width="2" stroke-dasharray="6 4"/></svg> ${dashed}</span></div>`;
+  const pair=(title,note,a,b,la,lb)=>`<div class="card"><h3>${title}</h3><p class="small muted" style="max-width:980px">${note}</p>${key(la,lb)}<div class="grid2">
+      <div><div class="small"><b>Mean thrust</b> (N)</div>${lineChart({series:[...ser(...a,'thrust',false),...ser(...b,'thrust',true)],xlabel:'flapping frequency (Hz)',ylabel:'thrust (N)',w:480,h:260,xfmt:v=>v+' Hz'})}</div>
+      <div><div class="small"><b>Peak fluid root torque</b> (N·m; dashed grey = ${W.budget_Nm} N·m budget)</div>${lineChart({series:[...ser(...a,'torque',false),...ser(...b,'torque',true)],xlabel:'flapping frequency (Hz)',ylabel:'torque (N·m)',w:480,h:260,hline:W.budget_Nm,xfmt:v=>v+' Hz'})}</div></div></div>`;
+  h+=`<p class="small" style="max-width:980px;margin-top:14px">Below, each wing is solved as built (outline and half-span fixed) at ${F.join(', ')} Hz. The wings are sized to ${W.budget_Nm} N·m at 1 Hz, so above 1 Hz the same wing runs over that torque. ${esc(SW.steps)}. Hover a point for its numbers.</p>`;
+  h+=pair('Mesh: the 8 × 4 atlas baseline against the 21 × 12 fine mesh','Chordwise model (0.5 mm sheet pivoting on a rigid leading edge). Every atlas wing was ranked on 8 × 4, so this shows how far the absolute numbers move on the finer mesh, and whether the order of the three wings holds.',['chordwise','21x12'],['chordwise','8x4'],'21 × 12','8 × 4 (atlas baseline)');
+  h+=pair('Spanwise flexion: rigid leading edge against a bending rod','21 × 12 mesh. Solid: the chordwise model the atlas uses, with the leading edge held rigid. Dashed: the same sheet behind a 5/3 mm carbon tube that bends along the span (finite rotations); the sheet pitches freely behind the rod. The gap between the two is what the chordwise model leaves out.',['chordwise','21x12'],['spanwise','21x12'],'chordwise (rigid leading edge)','spanwise + rod');
+  // How much spanwise flexion changes each wing
+  const d=(r,m,f,q)=>{const a=row(r,'chordwise',m,f),b=row(r,'spanwise',m,f);return ok(a)&&ok(b)?100*(b[q]/a[q]-1):null};
+  const pc=v=>v==null?'<span class="muted">–</span>':(v>0?'+':'')+fmt(v,1)+' %';
+  h+=`<div class="card"><h3>Effect of spanwise flexion on each wing</h3><p class="small muted" style="max-width:980px">Spanwise + rod against chordwise, same wing, mesh and frequency: change in mean thrust / change in peak torque.</p><div style="overflow-x:auto"><table class="small"><tr><th>Wing</th><th>Mesh</th>${F.map(f=>`<th class="n">${f} Hz</th>`).join('')}</tr>`;
+  for(const r of roles)for(const m of ['21x12','8x4'])h+=`<tr><td><span class="sw" style="background:${TW_COL[r]}"></span>${r} <code>${pick(r).id}</code></td><td>${MH[m]}</td>${F.map(f=>`<td class="n">${pc(d(r,m,f,'thrust'))} / ${pc(d(r,m,f,'torque'))}</td>`).join('')}</tr>`;
+  h+=`</table></div></div>`;
+  // Every number
+  h+=`<div class="card"><h3>Every solve</h3><div style="overflow-x:auto"><table class="small"><tr><th>Wing</th><th>Model</th><th>Mesh</th>${F.map(f=>`<th class="n">${f} Hz</th>`).join('')}</tr>`;
+  for(const r of roles)for(const st of ['chordwise','spanwise'])for(const m of ['21x12','8x4'])
+    h+=`<tr><td><span class="sw" style="background:${TW_COL[r]}"></span>${r}</td><td>${ML[st]}</td><td>${MH[m]}</td>${F.map(f=>{const z=row(r,st,m,f);return `<td class="n">${ok(z)?`${fmt(z.thrust,2)} N<br><span class="tiny muted">${fmt(z.torque,2)} N·m · ±${fmt(z.tip_twist,0)}°${z.status==='uncertain'?' · uncertain':''}</span>`:`<span class="muted">${esc(z.status||'–')}</span>`}</td>`}).join('')}</tr>`;
+  h+=`</table></div><p class="tiny muted">Updated ${esc(SW.updated)}. Thrust is the cycle mean, torque the peak fluid root torque, twist the tip twist amplitude.</p></div>`;
+  el.innerHTML=h;
+}
 function faavTopHTML(){
   const rows=faavRows(false),rowsSheet=faavRows(true),allRows=TOPS.sheet?rowsSheet:rows;
   const fs=[-1,...D.freqs.map((f,k)=>k).filter(k=>{for(let i=0;i<N;i++)if(C.f[i]===k&&FAAV(i))return true;return false})];
@@ -1460,7 +1508,8 @@ function faavTopHTML(){
    <div class="chips" style="margin:0 0 6px">${fs.map(f=>chip(f===TOPS.f,f<0?'All frequencies':D.freqs[f]+' Hz',`setTop('f',${f})`)).join('')}</div>
    <div class="chips" style="margin:0 0 10px">${chip(TOPS.sheet,`One sheet (≤ ${SHEET} mm)`,"setTop('sheet',true)")}${chip(!TOPS.sheet,'Any span (joined sheet)',"setTop('sheet',false)")}</div>${pwrBar()}`;
   if(!rows.length)return h+`<div class="card"><p>No verified FAAV wings at ${topFreqLabel()}.</p></div>`;
-  h+=testWingsCard()+levelsCard(TOPS.sheet?rowsSheet:rows,rowsSheet)+sliceCard(allRows)
+  if(D.test_wings)h+=`<p class="small">The three wings chosen to build (top, middle and poor at ${D.test_wings.budget_Nm} N·m, 1 Hz) are on the <a href="#build" onclick="go('build');return false">Wings to build</a> tab.</p>`;
+  h+=levelsCard(TOPS.sheet?rowsSheet:rows,rowsSheet)+sliceCard(allRows)
     +strouhalCard(i=>FAAV(i)&&!EXTRA[i]&&!FINE(i)&&(!TOPS.sheet||SPAN[i]<=SHEET+0.5),`for the FAAV build${TOPS.sheet?` within one ${SHEET} mm sheet`:', any span'}, at every frequency simulated`)
     +favouritesCard()+`<div class="card"><h3>Convergence</h3><p class="small">Mesh convergence of these numbers: see the <a href="#" onclick="go('conv');return false">Convergence</a> tab.</p></div>`;
   return h}
@@ -1825,17 +1874,17 @@ function renderElastic(){renderStiff();renderSpan();$('#el-cov').innerHTML=cover
 const RENDERED={};
 function go(t){$$('#nav button').forEach(b=>{b.classList.toggle('on',b.dataset.t===t);if(b.dataset.t===t&&b.scrollIntoView&&matchMedia('(max-width:760px)').matches)b.scrollIntoView({block:'nearest',inline:'nearest'})});$$('section.tab').forEach(s=>s.classList.toggle('on',s.id==='t-'+t));
   try{history.replaceState(null,'','#'+t)}catch(e){}
-  if(!RENDERED[t]){RENDERED[t]=1;({elastic:renderElastic,overview:renderOverview,winners:renderWinners,opt:renderOpt,conv:renderConv,freq:renderFreq,map:()=>{initMapControls();drawMap()}})[t]()}
+  if(!RENDERED[t]){RENDERED[t]=1;({build:renderBuild,elastic:renderElastic,overview:renderOverview,winners:renderWinners,opt:renderOpt,conv:renderConv,freq:renderFreq,map:()=>{initMapControls();drawMap()}})[t]()}
   else if(t==='map')requestDraw()}
 $$('#nav button').forEach(b=>b.onclick=()=>go(b.dataset.t));
 {const ft=$('#f-toggle');if(ft)ft.onclick=()=>{const c=ft.closest('.filters'),o=c.classList.toggle('open');ft.setAttribute('aria-expanded',o);ft.textContent=o?'Hide filters':'Filters'}}
-function rerenderAll(){for(const t of Object.keys(RENDERED)){if(t==='map'){renderChips();updateCounts();requestDraw()}else({elastic:renderElastic,overview:renderOverview,winners:renderWinners,opt:renderOpt})[t]()}}
+function rerenderAll(){for(const t of Object.keys(RENDERED)){if(t==='map'){renderChips();updateCounts();requestDraw()}else({build:renderBuild,elastic:renderElastic,overview:renderOverview,winners:renderWinners,opt:renderOpt})[t]()}}
 basketUI();
 $('#theme').onclick=()=>{const cur=document.documentElement.dataset.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
   document.documentElement.dataset.theme=cur==='dark'?'light':'dark';try{localStorage.setItem('atlas-theme',document.documentElement.dataset.theme)}catch(e){}rerenderAll()};
 try{const t=localStorage.getItem('atlas-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',rerenderAll);
-{const t=location.hash.slice(1).replace(/[^a-z]/g,''),old={stiff:'elastic',span:'elastic'};go(old[t]||(t in{elastic:1,overview:1,map:1,winners:1,opt:1,conv:1,freq:1}?t:'overview'));if(t==='span'){const j=()=>{const e=document.getElementById('el-span');e&&e.scrollIntoView&&e.scrollIntoView()};setTimeout(j,0);window.addEventListener('load',j)}}
+{const t=location.hash.slice(1).replace(/[^a-z]/g,''),old={stiff:'elastic',span:'elastic'};go(old[t]||(t in{build:1,elastic:1,overview:1,map:1,winners:1,opt:1,conv:1,freq:1}?t:'overview'));if(t==='span'){const j=()=>{const e=document.getElementById('el-span');e&&e.scrollIntoView&&e.scrollIntoView()};setTimeout(j,0);window.addEventListener('load',j)}}
 </script>
 </body>
 </html>

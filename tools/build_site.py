@@ -134,6 +134,11 @@ def build(out: Path) -> None:
     if tw.exists():
         D["test_wings"] = json.loads(tw.read_text(encoding="utf-8"))
         print(f"wings chosen to build: {', '.join(x['role'] + ' ' + x['id'] for x in D['test_wings']['picks'])}")
+    tws = ROOT / "atlas" / "test-wings-sweep.json"    # wingstudy.test_wings --sweep: the three wings against frequency
+    if tws.exists():
+        D["test_wings_sweep"] = json.loads(tws.read_text(encoding="utf-8"))
+        print(f"wings to build, frequency sweep: {len(D['test_wings_sweep']['rows'])} solves, "
+              f"{study_atlas.merge_test_wings(D, D['test_wings_sweep'])} map rows")
     fx = ROOT / "atlas" / "freq-explore.json"       # wingstudy.freq_explore output: top shapes at higher frequencies
     if fx.exists():
         print(f"higher frequencies on 8 x 4: {study_atlas.merge_freq_explore(D, json.loads(fx.read_text(encoding='utf-8')))} map rows")
