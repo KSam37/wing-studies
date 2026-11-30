@@ -116,8 +116,6 @@ Chordwise, 21 × 12 (thrust in N / peak torque in N·m):
 - **Mesh.** 8 × 4 reads low. At 1 Hz it gives 8–10 % less thrust and 10–11 % less torque for the top and middle wings, and 16 % less thrust and 21 % less torque for the poor wing, whose wide tip the coarse mesh resolves worst. At 2 Hz the top and middle wings read 20–23 % less torque on 8 × 4. The three wings keep their order on 8 × 4 at 1 Hz.
 - **Clamped to a bending rod.** Tip twist drops to under 1° for the top and middle wings and to ±15° for the poor wing at 1 Hz, so the wings act almost rigid. At 1 Hz thrust rises 1.5–2.4 times and torque 2.0–3.4 times, to 2.4–4.0 N·m. The two meshes agree within about 8 % in this model. This is what a bonded or clamped sheet would do, not the build.
 
-The leading edge stays straight in the chordwise model, so it says nothing about how much a long, thin outboard section bends. The Top tab lists, for each pick, the length of span where the chord is under 30 mm; the poor wing has none.
-
 ## Earlier rule, superseded
 
 The first run held every wing to 1 N·m on the fine mesh. Because the fine mesh reads about 11 % more torque, the search had to get back under budget before it could climb, and it did so by cutting span in 20 mm steps (top wing 400 → 340 mm, 3.13 → 2.49 N) before climbing to 2.59 N. The middle and poor wings were resized to 1 N·m the same way (316 and 306 mm). The rule above replaced this: on a finer mesh the design's own torque is the limit.

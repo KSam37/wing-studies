@@ -109,18 +109,6 @@ def task(w: dict, f: float, budget: float) -> dict:
             "span_guess": round(span * (w["found_at"] / f) ** 0.8 * (budget / w["torque_Nm"]) ** 0.4, 4)}
 
 
-def thin_mm(ch, span, c0=30.0):
-    """Length of span (mm) where the chord is under c0 mm (linear between stations)."""
-    n, L = len(ch), 0.0
-    h = span / (n - 1)
-    for a, b in zip(ch, ch[1:]):
-        if a < c0 and b < c0:
-            L += h
-        elif (a < c0) != (b < c0):
-            L += h * (c0 - min(a, b)) / abs(a - b)
-    return L
-
-
 def _optimized(key8: str, out: Path):
     import glob
     for path, stage in [(out / "stage2-curve-fit" / "summary.json", "curve fit only (21 x 12)")] + [(p, "stage 2 (smooth curve, 21 x 12)") for p in sorted(glob.glob(str(S.ROOT / "atlas" / "refine-top" / "*" / "stage2.json")))] +                        [(p, "stage 2 (smooth curve, 21 x 12)") for p in sorted(out.glob("stage2*/summary.json")) if p.parent.name != "stage2-curve-fit"] +                        [(p, "stage 1 only (21 x 4); stage 2 running") for p in sorted(out.glob("stage1*/summary.json"))]:
@@ -168,7 +156,7 @@ def pick(out: Path, budget: float) -> dict:
         picks.append({"role": role, "id": w["id"], "key": w["key"], "study": w["study"], "rule": rules[role],
                       "chords_mm": w["chords_mm"], "half_span_mm": p1["half_span_mm"], "thrust": p1["thrust"], "torque": p1["torque"],
                       "tip_twist": p1["tip_twist"], "percentile": round(100 * sum(x < p1["thrust"] for x in pop) / len(pop)),
-                      "share": [None if x is None else round(x, 3) for x in share[w["id"]]], "thin_mm": round(thin_mm(w["chords_mm"], p1["half_span_mm"])),
+                      "share": [None if x is None else round(x, 3) for x in share[w["id"]]],
                       "optimized": _optimized(w["id"], out)})
     gaps(out, picks, F)
 
