@@ -230,7 +230,7 @@ table.cov .cov-n{font-size:1.15em;font-weight:600;font-variant-numeric:tabular-n
           <input type="number" id="rt-lo" step="5" style="width:64px" aria-label="Minimum root chord (mm)">
           <span class="span2"><input type="range" id="rt-lo-r" step="1" aria-label="Minimum root chord"><input type="range" id="rt-hi-r" step="1" aria-label="Maximum root chord"></span>
           <input type="number" id="rt-hi" step="5" style="width:64px" aria-label="Maximum root chord (mm)"><span class="tiny muted">mm</span>
-          <button class="chip" id="rt-all">All roots</button></div></div>
+          <button class="chip" id="rt-all">All roots</button><button class="chip" id="rt-200">200 mm only</button></div></div>
         <div class="frow"><span class="fl">Strouhal number</span><div class="chips">
           <input type="number" id="st-lo" step="0.05" style="width:64px" aria-label="Minimum Strouhal number">
           <span class="span2"><input type="range" id="st-lo-r" step="0.01" aria-label="Minimum Strouhal number"><input type="range" id="st-hi-r" step="0.01" aria-label="Maximum Strouhal number"></span>
@@ -240,7 +240,7 @@ table.cov .cov-n{font-size:1.15em;font-weight:600;font-variant-numeric:tabular-n
         <div class="frow"><span class="fl">Root torque</span><div class="chips" id="f-lim"></div></div>
         <div class="frow"><span class="fl">Result quality</span><div class="chips" id="f-quality"></div></div>
         <div class="frow"><span class="fl">Mesh</span><div class="chips" id="f-mesh"></div></div>
-        <p class="tiny muted" style="margin:2px 0 0"><b>Half-span</b>: root to last non-zero chord. <b>St</b> = f·A/U, with A ≈ half-span (the rigid tip's peak-to-peak excursion over the 60° flap) and U = 0.5 m/s. <b>Verified</b>: two stabilization settings agree. <b>Settled</b>: rigid solve converged over cycles. Both are numerical checks.</p>
+        <p class="tiny muted" style="margin:2px 0 0"><b>Root chord</b>: 200 mm only by default, the FAAV root; <i>All roots</i> shows the rest. <b>Half-span</b>: root to last non-zero chord. <b>St</b> = f·A/U, with A ≈ half-span (the rigid tip's peak-to-peak excursion over the 60° flap) and U = 0.5 m/s. <b>Verified</b>: two stabilization settings agree. <b>Settled</b>: rigid solve converged over cycles. Both are numerical checks.</p>
       </fieldset>
     </div>
   </div>
@@ -801,10 +801,13 @@ const SPAN_LIM=(()=>{let a=Infinity,b=-Infinity;for(let i=0;i<N;i++){const v=SPA
 M.spLo=SPAN_LIM[0];M.spHi=SPAN_LIM[1];M.until=TL.length-1;
 const ST_LIM=(()=>{let a=Infinity,b=-Infinity;for(let i=0;i<N;i++){const v=ST[i];if(isFinite(v)&&v>0){if(v<a)a=v;if(v>b)b=v}}return [Math.floor(a*100)/100,Math.ceil(b*100)/100]})();
 M.stLo=ST_LIM[0];M.stHi=ST_LIM[1];
-// Root chord range. Rows with no recorded root (some rigid-catalog wings) show only while the range is fully open.
+// Root chord range: 200 mm only by default (the FAAV root); "All roots" or widening the range brings in the rest.
+// Rows with no recorded root (some rigid-catalog wings) show only while the range is fully open.
 const RT_LIM=(()=>{let a=Infinity,b=-Infinity;for(let i=0;i<N;i++){const v=ROOT[i];if(isFinite(v)&&v>0){if(v<a)a=v;if(v>b)b=v}}return [Math.floor(a),Math.ceil(b)]})();
-M.rtLo=RT_LIM[0];M.rtHi=RT_LIM[1];
+const RT_DEF=[200,200];
+M.rtLo=RT_DEF[0];M.rtHi=RT_DEF[1];
 const rtOpen=()=>M.rtLo<=RT_LIM[0]&&M.rtHi>=RT_LIM[1];
+function rtSync(){$('#rt-lo').value=M.rtLo;$('#rt-hi').value=M.rtHi;$('#rt-lo-r').value=M.rtLo;$('#rt-hi-r').value=M.rtHi}
 function stSync(){$('#st-lo').value=M.stLo.toFixed(2);$('#st-hi').value=M.stHi.toFixed(2);$('#st-lo-r').value=M.stLo;$('#st-hi-r').value=M.stHi}
 const WIN_ROWS=new Map(); D.winners.forEach(w=>{if(w.row!=null)WIN_ROWS.set(w.row,w)});
 // Final variants. A search row is a step on the way unless it is a search winner, the end of a lineage, a
@@ -825,10 +828,9 @@ function initMapControls(){
   $('#f-fav').onclick=()=>{M.favOnly=!M.favOnly;M.view=null;drawMap()};
   $('#f-steps').onclick=()=>{M.steps=!M.steps;M.view=null;drawMap()};
   $('#f-pwr').onclick=()=>{PWR.map=!PWR.map;M.view=null;drawMap()};
-  $('#f-reset').onclick=()=>{tlStop();Object.assign(M,mapDefaults(),{spLo:SPAN_LIM[0],spHi:SPAN_LIM[1],rtLo:RT_LIM[0],rtHi:RT_LIM[1],stLo:ST_LIM[0],stHi:ST_LIM[1],until:TL.length-1,view:null});spSync();rtSync();stSync();
+  $('#f-reset').onclick=()=>{tlStop();Object.assign(M,mapDefaults(),{spLo:SPAN_LIM[0],spHi:SPAN_LIM[1],rtLo:RT_DEF[0],rtHi:RT_DEF[1],stLo:ST_LIM[0],stHi:ST_LIM[1],until:TL.length-1,view:null});spSync();rtSync();stSync();
     drawMap()};
   initTimeline();
-  function rtSync(){$('#rt-lo').value=M.rtLo;$('#rt-hi').value=M.rtHi;$('#rt-lo-r').value=M.rtLo;$('#rt-hi-r').value=M.rtHi}
   const spSync=()=>{$('#sp-lo').value=M.spLo;$('#sp-hi').value=M.spHi;$('#sp-lo-r').value=M.spLo;$('#sp-hi-r').value=M.spHi};
   for(const id of ['sp-lo','sp-hi','sp-lo-r','sp-hi-r']){const el=$('#'+id);el.min=SPAN_LIM[0];el.max=SPAN_LIM[1];
     el.oninput=()=>{let v=+el.value;if(!isFinite(v))return;v=Math.max(SPAN_LIM[0],Math.min(SPAN_LIM[1],v));
@@ -847,6 +849,7 @@ function initMapControls(){
       if(id.startsWith('rt-lo'))M.rtLo=Math.min(v,M.rtHi);else M.rtHi=Math.max(v,M.rtLo);
       rtSync();M.view=null;drawMap()}}
   $('#rt-all').onclick=()=>{M.rtLo=RT_LIM[0];M.rtHi=RT_LIM[1];rtSync();M.view=null;drawMap()};
+  $('#rt-200').onclick=()=>{M.rtLo=RT_DEF[0];M.rtHi=RT_DEF[1];rtSync();M.view=null;drawMap()};
   rtSync();
 }
 // Timeline: show only the wings run up to the chosen step. Moving it keeps the current view, so
@@ -1515,19 +1518,29 @@ function twCut(k,step){const x=D.test_wings.picks[k],o=x.optimized;
     `test-wing-${x.role}-${x.id}-${Math.round(o?o.half_span_mm:x.half_span_mm)}mm${TW_FINAL(o)?'':'-provisional'}.svg`)}
 const TW_COL={top:'var(--s1)',middle:'var(--s2)',poor:'var(--s3)'};
 const TW_FINAL=o=>!!o&&(o.stage.startsWith('stage 2')||o.stage.startsWith('curve fit'));
+// Share for the wings to build: the final design as built (chordwise, 8 × 4, its star on the map) against the best other
+// verified one-sheet FAAV wing with a 200 mm root on 8 × 4 at the same frequency with peak torque at or below the design's own.
+let TW_POOL=null;
+function twShare(role,f){const SW=D.test_wings_sweep;if(!SW)return null;
+  const z=SW.rows.find(r=>r.role===role&&r.structure==='chordwise'&&r.mesh==='8x4'&&Math.abs(r.freq-f)<1e-9);
+  if(!z||z.thrust==null||z.status!=='verified')return null;
+  const fi=D.freqs.findIndex(v=>Math.abs(v-f)<1e-9);if(fi<0)return null;
+  if(!TW_POOL){TW_POOL=D.freqs.map(()=>[]);for(let i=0;i<N;i++){if(isCat(i)||EXTRA[i]||FINE(i)||!FAAV(i)||isTW(i)||!GOOD.has(STATUS[C.S[i]])||!(C.T[i]>0)||!(C.Q[i]>0)||SPAN[i]>SHEET+0.5||Math.abs(ROOT[i]-200)>0.5)continue;TW_POOL[C.f[i]].push(i)}}
+  return {z,best:bestUnder(TW_POOL[fi],z.torque)}}
 function testWingsCard(){const W=D.test_wings;if(!W)return '';const F=W.freqs;
   const pct=v=>Math.round(100*v)+'%',cols=TW_COL;
   const rows=W.picks.map((x,k)=>{const o=x.optimized,fin=TW_FINAL(o);
     return `<tr><td><b>${x.role}</b><br><code>${x.id}</code><div style="width:190px">${outlineSVG(twOutline(x),{w:190,h:70,color:cols[x.role]||'var(--accent)',labels:true})}</div></td>
     <td class="small" style="min-width:200px;max-width:260px">${esc(x.rule)}</td>
     <td class="n"><b>${fmt(x.thrust,2)} N</b> at ${fmt(x.torque,2)} N·m<br>${Math.round(x.half_span_mm)} mm · ${x.percentile}th pct</td>
-    ${x.share.map((v,j)=>{const g=(x.at_span||{})[String(F[j])],okg=g&&g.thrust!=null&&(g.status==='verified'||g.status==='uncertain');
-      return `<td class="n">${v!=null?pct(v):okg?`<span title="Not solvable within ${W.budget_Nm} N·m when its half-span is resized at this frequency. Solved instead at its own ${Math.round(g.half_span_mm)} mm span, 8 × 4: ±${fmt(g.tip_twist,0)}° tip twist.">${fmt(g.thrust,2)} N<br><span class="tiny muted">${fmt(g.torque,3)} N·m at ${Math.round(g.half_span_mm)} mm</span></span>`:'<span class="muted" title="does not solve within the budget at this frequency (twists past the 80° model limit or stays over budget at 150 mm)">–</span>'}</td>`}).join('')}
+    ${F.map(f=>{const r=twShare(x.role,f);if(!r)return '<td class="n"><span class="muted" title="no verified 8 × 4 chordwise solve of the final design at this frequency">–</span></td>';
+      const b=r.best,tip=b==null?`Nothing else in the atlas at ${f} Hz reaches this torque or less.`:`Best other one-sheet, 200 mm-root FAAV wing at ≤ ${fmt(r.z.torque,3)} N·m, ${f} Hz, 8 × 4: ${fmt(C.T[b],3)} N at ${fmt(C.Q[b],3)} N·m, ${Math.round(SPAN[b])} mm (key ${C.k[b].slice(0,8)}).`;
+      return `<td class="n"><span title="${esc(tip)}"><b>${b==null?'best':pct(r.z.thrust/C.T[b])}</b><br><span class="tiny muted">${fmt(r.z.thrust,2)} N at ${fmt(r.z.torque,2)} N·m</span></span></td>`}).join('')}
     <td class="n">${o?`<b>${fmt(o.thrust,2)} N</b> at ${fmt(o.torque,2)} N·m<br>${Math.round(o.half_span_mm)} mm<br><span class="tiny ${fin?'muted':''}">${esc(o.stage)}</span>`:'<span class="muted">not yet</span>'}</td>
     <td><button class="iconbtn" style="width:auto;padding:0 8px" onclick="twCut(${k})" title="Half-wing outline at 1:1 mm, one closed path">⤓ SVG${fin?'':' (provisional)'}</button> <button class="iconbtn" style="width:auto;padding:0 8px" onclick="twCut(${k},true)" title="Half-wing solid at 1:1 mm, 0.5 mm sheet (STEP AP214)">⤓ STEP${fin?'':' (provisional)'}</button></td></tr>`}).join('');
   return `<details class="card" open><summary><b>The three wings</b> <span class="small muted">${W.picks.map(x=>`${x.role} <code>${x.id}</code>`).join(' · ')}, at ${W.budget_Nm} N·m and ${W.sized_at_hz} Hz</span></summary><p class="small" style="max-width:980px;margin-top:8px">Three FAAV wings for the experiment, each picked by a fixed rule at ${W.sized_at_hz} Hz and ${W.budget_Nm} N·m on the 8 × 4 mesh.
     <b>Pool:</b> ${W.pool} distinct one-sheet outlines (the 10 best at every frequency plus a spread of the 1 Hz population), each solved on ${esc(W.mesh)} at ${F.join(', ')} Hz with its half-span resized until peak torque is ${W.budget_Nm} N·m. ${W.eligible} reach 0.95–1 N·m at 1 Hz within one sheet, and the picks come from those. The other frequencies are shown for information.
-    <b>Share</b> = thrust ÷ the best wing in the pool at that frequency (best: ${F.map((f,j)=>fmt(W.best[j],2)+' N').join(', ')}). Where a wing cannot be resized to ${W.budget_Nm} N·m at a frequency, its cell gives thrust and torque at its own 1 Hz half-span instead. Percentile is within the ${W.population.toLocaleString()} one-sheet FAAV wings at 0.9–1 N·m and 1 Hz.
+    <b>Frequency columns:</b> the final design as built (its star on the Wing map: chordwise, 8 × 4) at each frequency, as a share of the best other verified one-sheet FAAV wing with a 200 mm root in the atlas at that frequency with the same or lower peak torque. 100 % means nothing in the atlas beats it at that torque or less; hover a cell for the wing it is compared with. Percentile is within the ${W.population.toLocaleString()} one-sheet FAAV wings at 0.9–1 N·m and 1 Hz.
     <b>Final design:</b> a finer mesh reads more torque for the same outline, so each wing's limit is its own torque on that mesh, not ${W.budget_Nm} N·m. The top wing is optimized from its pick as seed: on 21 × 4, then as a 6-point smooth curve on 21 × 12. On each mesh the seed's own torque is the limit, and a change to one chord or the half-span is kept only if it raises thrust without raising torque past that limit. Nothing is cut first to get back under the coarse-mesh budget. The middle and poor wings are not optimized: a smooth curve through 6 control chords is fitted to their 8 × 4 outline and solved on 21 × 12. Every half-span is a multiple of 10 mm; for middle and poor it is rounded down or up, whichever lands closer to the top wing's torque. Until a wing's final design is in, its SVG is marked provisional.</p>
     <div style="overflow-x:auto"><table class="lb small"><tr><th>Wing</th><th>Rule</th><th>8 × 4 at 1 Hz</th>${F.map(f=>`<th>${f} Hz</th>`).join('')}<th>Final design (21 × 12)</th><th>Cut file</th></tr>${rows}</table></div>
     <p class="small muted" style="max-width:980px">Is the best 1 Hz wing also best at 2 Hz? Rank correlation of thrust at ${W.budget_Nm} N·m with the 1 Hz ranking: ${F.filter(f=>f!==1).map(f=>`${f} Hz ${fmt(W.rank_corr_vs_1hz[String(f)],2)}`).join(', ')}. The ranking holds to 1.25 Hz and is mostly reshuffled by 2 Hz, where many wings sit at the torsion model's 80° twist limit.</p></details>`}
@@ -1633,7 +1646,7 @@ function renderWinners(){
   h+='</details>';
   $('#t-winners').innerHTML=h;
 }
-function showOnMap(i){M.favOnly=false;if(STEP_ROW(i))M.steps=true;M.struct.add(STRUCT_OF[C.m[i]]);M.bc.add(BC_OF[C.m[i]]);if(ROD_OF[C.m[i]]!=null){M.constr.add(ROD_OF[C.m[i]]);M.thk.add(THK_OF[C.m[i]])}M.quality.add(QUAL_OF(STATUS[C.S[i]]));{const o=C.obj[i]&LAMBDA_BITS;if(!o)M.lambda.add(0);for(const b of [2,4,8])if(o&b)M.lambda.add(b)}M.lim.add(C.Q[i]>LIM?1:0);M.freqs=new Set([C.f[i]]);M.models=new Set(MATS);M.until=TL.length-1;M.stLo=ST_LIM[0];M.stHi=ST_LIM[1];stSync();M.view=null;go('map');drawMap();selectDesign(i)}
+function showOnMap(i){M.favOnly=false;if(!(ROOT[i]>=M.rtLo-0.5&&ROOT[i]<=M.rtHi+0.5)){M.rtLo=RT_LIM[0];M.rtHi=RT_LIM[1];rtSync()}if(STEP_ROW(i))M.steps=true;M.struct.add(STRUCT_OF[C.m[i]]);M.bc.add(BC_OF[C.m[i]]);if(ROD_OF[C.m[i]]!=null){M.constr.add(ROD_OF[C.m[i]]);M.thk.add(THK_OF[C.m[i]])}M.quality.add(QUAL_OF(STATUS[C.S[i]]));{const o=C.obj[i]&LAMBDA_BITS;if(!o)M.lambda.add(0);for(const b of [2,4,8])if(o&b)M.lambda.add(b)}M.lim.add(C.Q[i]>LIM?1:0);M.freqs=new Set([C.f[i]]);M.models=new Set(MATS);M.until=TL.length-1;M.stLo=ST_LIM[0];M.stHi=ST_LIM[1];stSync();M.view=null;go('map');drawMap();selectDesign(i)}
 
 /* ======================================================================================
    Elasticity effects, part 1: rigid → chordwise
