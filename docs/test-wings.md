@@ -63,7 +63,12 @@ Reproduce: `python -m wingstudy.test_wings --smooth 3530339b 7dac0faa`; for the 
 
 All three fit one 400 mm sheet. The half-span is the modelled length from the root edge, which sits on the flapping axis, to the tip.
 
-Build them as the FAAV wing was built: 0.5 mm carbon sheet that pivots about a stiff leading edge. The 1 N·m budget depends on that. If the sheet is bonded or clamped to the tube, it can hardly twist, and the model puts these wings at 1.7–3.3 N·m at 1 Hz (next section).
+The build: the carbon rod is the leading edge and is flapped up and down; the 0.5 mm sheet pivots on the rod; the root edge is pinned at both corners on the flap axis and free to rotate there. This is the chordwise model (`t0.50`), so the chordwise results below apply. Two differences remain:
+
+- The model clamps the root (zero pitch and zero twist gradient at the root). Corner pins hold only the pitch, so the real sheet can warp more near the root and should twist slightly more inboard, giving slightly less torque and thrust. Inboard strips have short moment arms, so the effect should be small; it is not quantified.
+- The model holds the leading edge straight. The real rod bends along the span, and no current model combines a bending rod with a sheet that pivots on it.
+
+The 1 N·m budget depends on the sheet pivoting. If it were bonded or clamped to the tube, it could hardly twist, and the model puts these wings at 1.7–3.3 N·m at 1 Hz (next section).
 
 Regenerate: `python -m wingstudy.test_wings --cut`.
 
