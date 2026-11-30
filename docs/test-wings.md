@@ -52,7 +52,7 @@ Reproduce: `python -m wingstudy.refine_top --seeds outputs/test-wings/seeds-c.js
 
 ## Cutting the wings
 
-[`docs/cut-files/`](cut-files/) holds each final half-wing at 1:1 in millimetres, as SVG and as DXF (R12, one `LINE` per edge on layer `CUT`). Both are a single closed outline: the leading edge is straight along the top (the rod line), the root edge is on the left, and the trailing edge runs through the 22 solved stations with straight segments between them. Mirror the file for the other wing. The SVG buttons on the Wings to build tab give the same SVG.
+[`docs/cut-files/`](cut-files/) holds each final half-wing at 1:1 in millimetres, as SVG and as DXF (R12, one `LINE` per edge on layer `CUT`), and as a STEP solid (AP214): the same outline extruded to 0.5 mm, leading edge on y = 0 with the chord toward −y. Both are a single closed outline: the leading edge is straight along the top (the rod line), the root edge is on the left, and the trailing edge runs through the 22 solved stations with straight segments between them. Mirror the file for the other wing. The SVG and STEP buttons on the Wings to build tab give the same files; the wing inspector on the map has both buttons for any wing (STEP always 0.5 mm).
 
 | File | Half-span | Root / tip chord |
 |---|---|---|

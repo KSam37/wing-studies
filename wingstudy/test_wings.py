@@ -337,8 +337,94 @@ def sweep(out: Path, workers: int) -> dict:
     return res
 
 
+def step_text(xy, t: float, name: str, title: str, stamp: str) -> str:
+    """STEP (AP214) solid: the closed outline ``xy`` (mm, y = distance behind the leading edge) extruded to ``t`` mm.
+
+    The leading edge lies on y = 0 with the chord toward -y, the sheet from z = 0 to z = t: a closed B-rep with a top
+    face, a bottom face and one side face per edge. Mirrors stepText() in elastic_atlas.html byte for byte.
+    """
+    import math
+
+    def r(v, d):
+        v = round(v * 10 ** d) / 10 ** d + 0.0
+        return f"{v:.{d}f}".rstrip("0")
+
+    def asc(s):
+        s = str(s).replace("·", ".").replace("×", "x")
+        return "".join(ch for ch in s if 32 <= ord(ch) <= 126).replace("'", "''")
+
+    P = [[float(r(x, 3)), float(r(-y, 3))] for x, y in xy]
+    P = [p for i, p in enumerate(P) if math.hypot(p[0] - P[(i + 1) % len(P)][0], p[1] - P[(i + 1) % len(P)][1]) > 1e-6]
+    if sum(P[i][0] * P[(i + 1) % len(P)][1] - P[(i + 1) % len(P)][0] * P[i][1] for i in range(len(P))) < 0:
+        P.reverse()
+    n, E = len(P), []
+
+    def add(s):
+        E.append(s)
+        return f"#{len(E)}"
+
+    pt = lambda x, y, z: add(f"CARTESIAN_POINT('',({r(x, 3)},{r(y, 3)},{r(z, 3)}))")
+    dr = lambda x, y, z: add(f"DIRECTION('',({r(x, 6)},{r(y, 6)},{r(z, 6)}))")
+    cp, vp = [[None] * n, [None] * n], [[None] * n, [None] * n]
+    for k in range(2):
+        for i in range(n):
+            cp[k][i] = pt(P[i][0], P[i][1], k * t)
+            vp[k][i] = add(f"VERTEX_POINT('',{cp[k][i]})")
+
+    def edge(ka, ia, kb, ib):
+        a, b = [P[ia][0], P[ia][1], ka * t], [P[ib][0], P[ib][1], kb * t]
+        d = [b[j] - a[j] for j in range(3)]
+        L = math.hypot(*d)
+        vec = add(f"VECTOR('',{dr(*[v / L for v in d])},{r(L, 3)})")
+        ln = add(f"LINE('',{cp[ka][ia]},{vec})")
+        return add(f"EDGE_CURVE('',{vp[ka][ia]},{vp[kb][ib]},{ln},.T.)")
+
+    eb, et, ev = [None] * n, [None] * n, [None] * n
+    for i in range(n):
+        eb[i], et[i], ev[i] = edge(0, i, 0, (i + 1) % n), edge(1, i, 1, (i + 1) % n), edge(0, i, 1, i)
+    oe = lambda e, s: add(f"ORIENTED_EDGE('',*,*,{e},{'.T.' if s else '.F.'})")
+
+    def face(oes, o, nrm, ref):
+        loop = add(f"EDGE_LOOP('',({','.join(oes)}))")
+        b = add(f"FACE_OUTER_BOUND('',{loop},.T.)")
+        ax = add(f"AXIS2_PLACEMENT_3D('',{pt(*o)},{dr(*nrm)},{dr(*ref)})")
+        return add(f"ADVANCED_FACE('',({b}),{add(f'PLANE({chr(39)}{chr(39)},{ax})')},.T.)")
+
+    F = [face([oe(e, True) for e in et], [0, 0, t], [0, 0, 1], [1, 0, 0]),
+         face([oe(e, False) for e in reversed(eb)], [0, 0, 0], [0, 0, -1], [1, 0, 0])]
+    for i in range(n):
+        j = (i + 1) % n
+        dx, dy = P[j][0] - P[i][0], P[j][1] - P[i][1]
+        L = math.hypot(dx, dy)
+        F.append(face([oe(eb[i], True), oe(ev[j], True), oe(et[i], False), oe(ev[i], False)], [P[i][0], P[i][1], 0],
+                      [dy / L, -dx / L, 0], [dx / L, dy / L, 0]))
+    brep = add(f"MANIFOLD_SOLID_BREP('{asc(name)}',{add(f'CLOSED_SHELL({chr(39)}{chr(39)},({chr(44).join(F)}))')})")
+    ax0 = add(f"AXIS2_PLACEMENT_3D('',{pt(0, 0, 0)},{dr(0, 0, 1)},{dr(1, 0, 0)})")
+    u1 = add("(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT(.MILLI.,.METRE.))")
+    u2 = add("(NAMED_UNIT(*)PLANE_ANGLE_UNIT()SI_UNIT($,.RADIAN.))")
+    u3 = add("(NAMED_UNIT(*)SI_UNIT($,.STERADIAN.)SOLID_ANGLE_UNIT())")
+    unc = add(f"UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE(1.E-06),{u1},'distance_accuracy_value','confusion accuracy')")
+    ctx = add(f"(GEOMETRIC_REPRESENTATION_CONTEXT(3)GLOBAL_UNCERTAINTY_ASSIGNED_CONTEXT(({unc}))"
+              f"GLOBAL_UNIT_ASSIGNED_CONTEXT(({u1},{u2},{u3}))REPRESENTATION_CONTEXT('',''))")
+    rep = add(f"ADVANCED_BREP_SHAPE_REPRESENTATION('{asc(name)}',({ax0},{brep}),{ctx})")
+    ac = add("APPLICATION_CONTEXT('core data for automotive mechanical design processes')")
+    add(f"APPLICATION_PROTOCOL_DEFINITION('international standard','automotive_design',2000,{ac})")
+    pc = add(f"PRODUCT_CONTEXT('',{ac},'mechanical')")
+    prod = add(f"PRODUCT('{asc(name)}','{asc(name)}','',({pc}))")
+    pdf = add(f"PRODUCT_DEFINITION_FORMATION('','',{prod})")
+    pdc = add(f"PRODUCT_DEFINITION_CONTEXT('part definition',{ac},'design')")
+    pd = add(f"PRODUCT_DEFINITION('design','',{pdf},{pdc})")
+    pds = add(f"PRODUCT_DEFINITION_SHAPE('','',{pd})")
+    add(f"SHAPE_DEFINITION_REPRESENTATION({pds},{rep})")
+    add(f"PRODUCT_RELATED_PRODUCT_CATEGORY('part',$,({prod}))")
+    return ("ISO-10303-21;\nHEADER;\n" f"FILE_DESCRIPTION(('{asc(title)}'),'2;1');\n"
+            f"FILE_NAME('{asc(name)}.step','{stamp}',(''),(''),'wingstudy','wingstudy','');\n"
+            "FILE_SCHEMA(('AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }'));\nENDSEC;\nDATA;\n"
+            + "\n".join(f"#{i + 1}={s};" for i, s in enumerate(E)) + "\nENDSEC;\nEND-ISO-10303-21;\n")
+
+
 def cut_files(dest: Path | None = None) -> list[Path]:
-    """Each pick's final half-wing outline as SVG and DXF at 1:1 in mm, for the water jet (docs/cut-files/).
+    """Each pick's final half-wing as SVG and DXF outlines and a STEP solid (0.5 mm), 1:1 in mm, for the water jet.
 
     Same geometry as the atlas's cut-file button: leading edge straight along y = 0 (the rod line), root edge at x = 0,
     trailing edge through the solved stations with straight segments between them. Mirror for the other wing.
@@ -374,7 +460,11 @@ def cut_files(dest: Path | None = None) -> list[Path]:
                        for a, b in zip(seg, seg[1:]))
         (dest / f"{name}.dxf").write_text("0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n4\n0\nENDSEC\n"
                                           f"0\nSECTION\n2\nENTITIES\n{ents}0\nENDSEC\n0\nEOF\n", encoding="ascii")
-        written += [dest / f"{name}.svg", dest / f"{name}.dxf"]
+        stamp = time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime())
+        (dest / f"{name}.step").write_text(step_text(xy, 0.5, name, title.replace("Half-wing, 1:1 mm, straight leading edge on top, root on the left",
+                                                                                  "Half-wing solid, 0.5 mm sheet, 1:1 mm, leading edge on y = 0, chord toward -y"),
+                                                     stamp), encoding="ascii")
+        written += [dest / f"{name}.svg", dest / f"{name}.dxf", dest / f"{name}.step"]
         print(f"{name}: root {ch[0]:.0f} mm, tip {pts[-1][1]:.0f} mm, half-span {hs:.1f} mm, {len(pts)} stations")
     return written
 
@@ -395,7 +485,7 @@ def main(argv=None) -> int:
                     "down or up, whichever is closer to --target N·m on 21 x 12")
     ap.add_argument("--target", type=float, help="with --round-span: torque to match (default: the top wing's final torque)")
     ap.add_argument("--sweep", action="store_true", help="solve every pick's final design at each frequency, both models and meshes")
-    ap.add_argument("--cut", action="store_true", help="write each pick's final outline as SVG and DXF to docs/cut-files/")
+    ap.add_argument("--cut", action="store_true", help="write each pick's final outline as SVG, DXF and STEP (0.5 mm solid) to docs/cut-files/")
     a = ap.parse_args(argv)
     if a.smooth:
         smooth(a.out, a.smooth, a.budget, a.workers, a.resize, a.round_span, a.target)

@@ -1117,12 +1117,63 @@ function selectDesign(i){
   if(EXTRA[i]){const e=EXTRA[i],em=e.result.media;$('#detail').innerHTML=`<h3>${esc(m.label)} · ${D.freqs[C.f[i]]} Hz</h3>${rowSVG(i,{labels:true})}<div style="margin:10px 0">${em&&em.poster?posterButton(em,`${e.kind==='spanwise'?'Spanwise + chordwise':'Chordwise only'} · ${esc(e.pair.source.material_label||'')} · ${D.freqs[C.f[i]]} Hz`,info)+` <button class="iconbtn" data-span-pair="${esc(e.pair.source.key)}">▶ Compare both models side by side</button>`:'<p class="tiny muted">No animation rendered for this matched pair.</p>'}</div>${info}<p class="small muted">Matched result; peak torque is fluid root moment. Tip span travel: ${fmt(e.result.tip_bend_amplitude_m==null?null:1000*e.result.tip_bend_amplitude_m,1)} mm. Numerical verification does not establish physical accuracy.</p><button class="iconbtn" onclick="go('span')">Compare models</button> ${basketButton(i)}`;return}
   $('#detail').innerHTML=`<h3>${configName(i)}</h3>${w?`<p class="small" style="margin-top:-2px">Top performer: ${D.studies[C.s[i]].label}, ${w.freq} Hz, best ≤ ${LIM} N·m.</p>`:''}
     ${outlineSVG(designOutline(i),{w:320,h:118,color:col,labels:true})}
-    <div style="margin:8px 0 0">${favButton(i)} ${basketButton(i)} <button class="iconbtn" style="width:auto;padding:0 10px" onclick="cutSVG(${i})" title="Half-wing outline at 1:1 in mm, one closed path, for water-jet or laser cutting">⤓ Cut file (SVG)</button></div>
+    <div style="margin:8px 0 0">${favButton(i)} ${basketButton(i)} <button class="iconbtn" style="width:auto;padding:0 10px" onclick="cutSVG(${i})" title="Half-wing outline at 1:1 in mm, one closed path, for water-jet or laser cutting">⤓ Cut file (SVG)</button> <button class="iconbtn" style="width:auto;padding:0 10px" onclick="cutSTEPi(${i})" title="Half-wing solid at 1:1 in mm, outline extruded to 0.5 mm (STEP AP214)">⤓ STEP</button></div>
     ${groupCard(i)}
     <div style="margin:10px 0">${media?posterButton(media,`${m.label} · ${D.freqs[C.f[i]]} Hz · ${D.studies[C.s[i]].short}`,info):(C.src[i]&8?'<p class="tiny muted">No animation rendered for this design. It was solved by the fine-mesh refinement; rerunning it reuses the cached solves:<br><code>python -m wingstudy.refine_top --from atlas/refine-top.json --chord-panels 12 --curve 6 --out outputs/refine-top-curve</code></p>':C.src[i]&4?'<p class="tiny muted">No animation rendered for this design. The study re-solves from its spec (cached cases are reused):<br><code>python -m wingstudy run '+esc(D.studies[C.s[i]].id)+'</code></p>':'<p class="tiny muted">No animation rendered for this design. It can be re-solved from its key:<br><code>python -m wingstudy campaign replay outputs/elastic/campaigns/'+D.studies[C.s[i]].id+' '+C.k[i]+'</code></p>')}</div>${info}`;
 }
+// STEP (AP214) solid for the water jet: the half-wing outline extruded to the sheet thickness, 1:1 in mm. xy is the
+// closed outline as the SVG draws it (x along the span, y = distance behind the leading edge); the solid puts the
+// leading edge on y = 0 with the chord toward -y, the sheet from z = 0 to z = t. Mirrored by wingstudy.test_wings.step_text,
+// which writes the same file byte for byte (tests/test_wing_cut.py checks both).
+function stepText(xy,t,name,title,stamp){
+  const r=(v,d)=>{v=Math.round(v*10**d)/10**d+0;return v.toFixed(d).replace(/0+$/,'')};
+  const asc=s=>String(s).replace(/·/g,'.').replace(/×/g,'x').replace(/[^\x20-\x7e]/g,'').replace(/'/g,"''");
+  let P=xy.map(([x,y])=>[r(x,3)*1,r(-y,3)*1]);
+  P=P.filter((p,i)=>{const q=P[(i+1)%P.length];return Math.hypot(p[0]-q[0],p[1]-q[1])>1e-6});
+  let A=0;for(let i=0;i<P.length;i++){const p=P[i],q=P[(i+1)%P.length];A+=p[0]*q[1]-q[0]*p[1]}
+  if(A<0)P.reverse();
+  const n=P.length,E=[],add=s=>{E.push(s);return '#'+E.length};
+  const pt=(x,y,z)=>add(`CARTESIAN_POINT('',(${r(x,3)},${r(y,3)},${r(z,3)}))`);
+  const dir=(x,y,z)=>add(`DIRECTION('',(${r(x,6)},${r(y,6)},${r(z,6)}))`);
+  const cp=[[],[]],vp=[[],[]];
+  for(let k=0;k<2;k++)for(let i=0;i<n;i++){cp[k][i]=pt(P[i][0],P[i][1],k*t);vp[k][i]=add(`VERTEX_POINT('',${cp[k][i]})`)}
+  const edge=(ka,ia,kb,ib)=>{const a=[P[ia][0],P[ia][1],ka*t],b=[P[ib][0],P[ib][1],kb*t],d=b.map((v,j)=>v-a[j]),L=Math.hypot(...d);
+    const vec=add(`VECTOR('',${dir(...d.map(v=>v/L))},${r(L,3)})`),ln=add(`LINE('',${cp[ka][ia]},${vec})`);
+    return add(`EDGE_CURVE('',${vp[ka][ia]},${vp[kb][ib]},${ln},.T.)`)};
+  const eb=[],et=[],ev=[];
+  for(let i=0;i<n;i++){eb[i]=edge(0,i,0,(i+1)%n);et[i]=edge(1,i,1,(i+1)%n);ev[i]=edge(0,i,1,i)}
+  const oe=(e,s)=>add(`ORIENTED_EDGE('',*,*,${e},${s?'.T.':'.F.'})`);
+  const face=(oes,o,nrm,ref)=>{const loop=add(`EDGE_LOOP('',(${oes.join(',')}))`),b=add(`FACE_OUTER_BOUND('',${loop},.T.)`);
+    const ax=add(`AXIS2_PLACEMENT_3D('',${pt(...o)},${dir(...nrm)},${dir(...ref)})`);return add(`ADVANCED_FACE('',(${b}),${add(`PLANE('',${ax})`)},.T.)`)};
+  const F=[face(et.map(e=>oe(e,true)),[0,0,t],[0,0,1],[1,0,0]),face(eb.slice().reverse().map(e=>oe(e,false)),[0,0,0],[0,0,-1],[1,0,0])];
+  for(let i=0;i<n;i++){const j=(i+1)%n,dx=P[j][0]-P[i][0],dy=P[j][1]-P[i][1],L=Math.hypot(dx,dy);
+    F.push(face([oe(eb[i],true),oe(ev[j],true),oe(et[i],false),oe(ev[i],false)],[P[i][0],P[i][1],0],[dy/L,-dx/L,0],[dx/L,dy/L,0]))}
+  const brep=add(`MANIFOLD_SOLID_BREP('${asc(name)}',${add(`CLOSED_SHELL('',(${F.join(',')}))`)})`);
+  const ax0=add(`AXIS2_PLACEMENT_3D('',${pt(0,0,0)},${dir(0,0,1)},${dir(1,0,0)})`);
+  const u1=add('(LENGTH_UNIT()NAMED_UNIT(*)SI_UNIT(.MILLI.,.METRE.))'),u2=add('(NAMED_UNIT(*)PLANE_ANGLE_UNIT()SI_UNIT($,.RADIAN.))'),
+    u3=add('(NAMED_UNIT(*)SI_UNIT($,.STERADIAN.)SOLID_ANGLE_UNIT())'),
+    unc=add(`UNCERTAINTY_MEASURE_WITH_UNIT(LENGTH_MEASURE(1.E-06),${u1},'distance_accuracy_value','confusion accuracy')`),
+    ctx=add(`(GEOMETRIC_REPRESENTATION_CONTEXT(3)GLOBAL_UNCERTAINTY_ASSIGNED_CONTEXT((${unc}))GLOBAL_UNIT_ASSIGNED_CONTEXT((${u1},${u2},${u3}))REPRESENTATION_CONTEXT('',''))`),
+    rep=add(`ADVANCED_BREP_SHAPE_REPRESENTATION('${asc(name)}',(${ax0},${brep}),${ctx})`);
+  const ac=add("APPLICATION_CONTEXT('core data for automotive mechanical design processes')");
+  add(`APPLICATION_PROTOCOL_DEFINITION('international standard','automotive_design',2000,${ac})`);
+  const pc=add(`PRODUCT_CONTEXT('',${ac},'mechanical')`),prod=add(`PRODUCT('${asc(name)}','${asc(name)}','',(${pc}))`),
+    pdf=add(`PRODUCT_DEFINITION_FORMATION('','',${prod})`),pdc=add(`PRODUCT_DEFINITION_CONTEXT('part definition',${ac},'design')`),
+    pd=add(`PRODUCT_DEFINITION('design','',${pdf},${pdc})`),pds=add(`PRODUCT_DEFINITION_SHAPE('','',${pd})`);
+  add(`SHAPE_DEFINITION_REPRESENTATION(${pds},${rep})`);add(`PRODUCT_RELATED_PRODUCT_CATEGORY('part',$,(${prod}))`);
+  return `ISO-10303-21;\nHEADER;\nFILE_DESCRIPTION(('${asc(title)}'),'2;1');\nFILE_NAME('${asc(name)}.step','${stamp}',(''),(''),'wingstudy','wingstudy','');\nFILE_SCHEMA(('AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }'));\nENDSEC;\nDATA;\n`
+    +E.map((s,i)=>`#${i+1}=${s};`).join('\n')+'\nENDSEC;\nEND-ISO-10303-21;\n'}
+// end stepText
+function cutXY(pts){const span=pts[pts.length-1][0];return [[0,0],[span,0],...pts.slice().reverse().map(p=>[p[0],p[1]])]}
+function cutStep(pts,t,title,name){if(!pts.length)return;
+  const s=stepText(cutXY(pts),t,name.replace(/\.step$/,''),title+`. Half-wing solid, ${t} mm sheet, 1:1 mm, leading edge on y = 0, chord toward -y; mirror for the other wing.`,new Date().toISOString().slice(0,19));
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([s],{type:'application/step'}));
+  a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+const STEP_MM=0.5;   // every cut sheet is 0.5 mm carbon
 // Cut file for the water jet: the half-wing outline at 1:1 in mm, one closed path, no fill. Leading edge straight
 // along the top (the rod line), root edge on the left. The other wing is the same outline mirrored.
+function cutSTEPi(i){cutStep(designOutline(i),STEP_MM,`${configName(i)}, ${D.freqs[C.f[i]]} Hz, ${fmt(C.T[i],3)} N at ${fmt(C.Q[i],3)} N·m, half-span ${Math.round(SPAN[i])} mm, key ${C.k[i]}`,
+  `wing-${C.k[i].slice(0,8)}-${D.freqs[C.f[i]]}Hz-${Math.round(SPAN[i])}mm.step`)}
 function cutSVG(i){cutFile(designOutline(i),`${configName(i)}, ${D.freqs[C.f[i]]} Hz, ${fmt(C.T[i],3)} N at ${fmt(C.Q[i],3)} N·m, half-span ${Math.round(SPAN[i])} mm, key ${C.k[i]}`,
   `wing-${C.k[i].slice(0,8)}-${D.freqs[C.f[i]]}Hz-${Math.round(SPAN[i])}mm.svg`)}
 function cutFile(pts,t,name){if(!pts.length)return;const M=10,span=pts[pts.length-1][0],cmax=Math.max(...pts.map(p=>p[1]));
@@ -1444,8 +1495,8 @@ function convergenceCard(){const sts=D.convergence||[];
 // The three wings chosen to build (wingstudy.test_wings --pick, atlas/test-wings.json): rules, 8 x 4 numbers at the
 // sizing frequency, share of the best wing at every frequency, and the fine-mesh optimized outline once it exists.
 function twOutline(x){const o=x.optimized;return o?activeOutline(o.chords_mm,o.half_span_mm):activeOutline(x.chords_mm,x.half_span_mm)}
-function twCut(k){const x=D.test_wings.picks[k],o=x.optimized;
-  cutFile(twOutline(x),`${x.role} test wing ${x.id}: ${o?`${TW_FINAL(o)?'final':'provisional'} (${o.stage}), ${fmt(o.thrust,3)} N at ${fmt(o.torque,3)} N·m`:`8 × 4 design, ${fmt(x.thrust,3)} N at ${fmt(x.torque,3)} N·m`}, 1 Hz, half-span ${Math.round(o?o.half_span_mm:x.half_span_mm)} mm, key ${x.key}`,
+function twCut(k,step){const x=D.test_wings.picks[k],o=x.optimized;
+  (step?(p,t,n)=>cutStep(p,STEP_MM,t,n.replace(/\.svg$/,'.step')):cutFile)(twOutline(x),`${x.role} test wing ${x.id}: ${o?`${TW_FINAL(o)?'final':'provisional'} (${o.stage}), ${fmt(o.thrust,3)} N at ${fmt(o.torque,3)} N·m`:`8 × 4 design, ${fmt(x.thrust,3)} N at ${fmt(x.torque,3)} N·m`}, 1 Hz, half-span ${Math.round(o?o.half_span_mm:x.half_span_mm)} mm, key ${x.key}`,
     `test-wing-${x.role}-${x.id}-${Math.round(o?o.half_span_mm:x.half_span_mm)}mm${TW_FINAL(o)?'':'-provisional'}.svg`)}
 const TW_COL={top:'var(--s1)',middle:'var(--s2)',poor:'var(--s3)'};
 const TW_FINAL=o=>!!o&&(o.stage.startsWith('stage 2')||o.stage.startsWith('curve fit'));
@@ -1458,7 +1509,7 @@ function testWingsCard(){const W=D.test_wings;if(!W)return '';const F=W.freqs;
     ${x.share.map(v=>`<td class="n">${v==null?'<span class="muted" title="does not solve within the budget at this frequency (twists past the 80° model limit or stays over budget at 150 mm)">–</span>':pct(v)}</td>`).join('')}
     <td class="n">${Math.round(x.thin_mm)} mm</td>
     <td class="n">${o?`<b>${fmt(o.thrust,2)} N</b> at ${fmt(o.torque,2)} N·m<br>${Math.round(o.half_span_mm)} mm<br><span class="tiny ${fin?'muted':''}">${esc(o.stage)}</span>`:'<span class="muted">not yet</span>'}</td>
-    <td><button class="iconbtn" style="width:auto;padding:0 8px" onclick="twCut(${k})" title="Half-wing outline at 1:1 mm, one closed path">⤓ SVG${fin?'':' (provisional)'}</button></td></tr>`}).join('');
+    <td><button class="iconbtn" style="width:auto;padding:0 8px" onclick="twCut(${k})" title="Half-wing outline at 1:1 mm, one closed path">⤓ SVG${fin?'':' (provisional)'}</button> <button class="iconbtn" style="width:auto;padding:0 8px" onclick="twCut(${k},true)" title="Half-wing solid at 1:1 mm, 0.5 mm sheet (STEP AP214)">⤓ STEP${fin?'':' (provisional)'}</button></td></tr>`}).join('');
   return `<details class="card" open><summary><b>The three wings</b> <span class="small muted">${W.picks.map(x=>`${x.role} <code>${x.id}</code>`).join(' · ')}, at ${W.budget_Nm} N·m and ${W.sized_at_hz} Hz</span></summary><p class="small" style="max-width:980px;margin-top:8px">Three FAAV wings for the experiment, each picked by a fixed rule at ${W.sized_at_hz} Hz, where they are sized to ${W.budget_Nm} N·m (at higher frequencies the same built wing runs above that torque).
     <b>Pool:</b> ${W.pool} distinct one-sheet outlines (the 10 best at every frequency plus a spread of the 1 Hz population), each solved on ${esc(W.mesh)} at ${F.join(', ')} Hz with its half-span resized until peak torque is ${W.budget_Nm} N·m. ${W.eligible} reach 0.95–1 N·m at 1 Hz within one sheet, and the picks come from those. The other frequencies are shown for information.
     <b>Share</b> = thrust ÷ the best wing in the pool at that frequency (best: ${F.map((f,j)=>fmt(W.best[j],2)+' N').join(', ')}). Percentile is within the ${W.population.toLocaleString()} one-sheet FAAV wings at 0.9–1 N·m and 1 Hz.
@@ -1472,7 +1523,7 @@ function testWingsCard(){const W=D.test_wings;if(!W)return '';const F=W.freqs;
 function renderBuild(){const W=D.test_wings,SW=D.test_wings_sweep,el=$('#t-build');
   let h=`<h2>Wings to build</h2>`;
   if(!W){el.innerHTML=h+'<p class="small">No picks in this snapshot. Run <code>python -m wingstudy.test_wings --pick</code>.</p>';return}
-  h+=`<p class="lede">Three FAAV wings for the experiment, picked by fixed rules from the 8 × 4 atlas at ${W.budget_Nm} N·m and ${W.sized_at_hz} Hz: the top performer, a middle one and a poor one. They are the designs the paper's experiments and model comparisons are built on. Each is drawn as a star on the Wing map.</p><p class="small" style="max-width:980px"><b>To cut:</b> the SVG buttons give each final half-wing at 1:1 in mm, one closed path, leading edge straight along the top and root on the left; mirror it for the other wing. The same files, plus DXF, are in the repository under <code>docs/cut-files/</code>. The torque numbers hold only if the sheet pivots on the leading edge, as in the FAAV build: bonded or clamped to the tube, the model puts these wings far higher (spanwise lines below).</p>`;
+  h+=`<p class="lede">Three FAAV wings for the experiment, picked by fixed rules from the 8 × 4 atlas at ${W.budget_Nm} N·m and ${W.sized_at_hz} Hz: the top performer, a middle one and a poor one. They are the designs the paper's experiments and model comparisons are built on. Each is drawn as a star on the Wing map.</p><p class="small" style="max-width:980px"><b>To cut:</b> the SVG buttons give each final half-wing at 1:1 in mm, one closed path, leading edge straight along the top and root on the left; mirror it for the other wing. The STEP buttons give the same outline as a 0.5 mm solid. The same files, plus DXF, are in the repository under <code>docs/cut-files/</code>. The torque numbers hold only if the sheet pivots on the leading edge, as in the FAAV build: bonded or clamped to the tube, the model puts these wings far higher (spanwise lines below).</p>`;
   h+=testWingsCard();
   h+=`<details class="card"><summary><b>What the models assume</b> <span class="small muted">read before trusting any number here</span></summary><div class="small" style="max-width:980px">
     <p><b>Both models.</b> Ptera's vortex-lattice method: inviscid, attached flow in water at 0.5 m/s, so no separation, leading-edge vortex or viscous drag. One wing flapped about its root, −26° to +34°. Thrust is the cycle mean; torque is the peak fluid moment at the root, not motor torque (no wing inertia, no linkage). Sheet: 0.5 mm carbon, assumed E = 50 GPa, G = 4.5 GPa, not measured. <b>Chord sections stay straight: neither model bends the sheet along the chord (no camber).</b> The root is clamped. "Verified" means the result held when the time step was halved, which is numerical repeatability, not physical accuracy.</p>
