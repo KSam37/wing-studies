@@ -292,7 +292,31 @@ def smooth(out: Path, keys, budget: float, workers: int, resize: bool = False, r
                                       "seeds": seeds})
 
 
-def _sweep_task(design: dict, f: float, structure: str, mesh: str) -> dict:
+# Body cutout at the root leading-edge corner, from the built top wing (test-wing-top-8a3e8172-400mm_edited.step):
+# a 252.5 mm arc from the leading edge at 25 mm span to the root edge 157.8 mm behind the leading edge. Pairs are
+# (span from the root, setback of the leading edge), mm, at the stations the solver uses inside the cutout. The 2 mm
+# holes, the 7 x 2 mm leading-edge notch and the 1-3 mm corner radii are left out.
+BODY_CUT_MM = ((0.0, 157.77), (5.0, 146.49), (10.0, 133.73), (15.0, 118.36), (20.0, 98.0), (25.0, 0.0))
+BODY_CLAMP_MM = 25.0   # held against twist inboard of here: root trailing-edge pin plus the first leading-edge hole (28 mm)
+
+
+def body_stations(chords_mm: list, half_span_mm: float, cut: bool = True) -> list:
+    """[y, leading-edge setback, chord] in m for an outline with the body cutout: the cutout's own stations, then the
+    outline's stations from 30 mm out (one within 5 mm of the cutout's edge is dropped). Chords are the outline's,
+    read linearly between its stations, less the setback. cut=False keeps the same stations at full chord (control)."""
+    import numpy as np
+    active = [c for c in chords_mm if c > 0]
+    span = half_span_mm * (len(active) - 1) / (len(chords_mm) - 1)
+    ys = np.linspace(0, span, len(active))
+    edge = BODY_CUT_MM[-1][0]
+    st = [(y, d if cut else 0.0, float(np.interp(y, ys, active)) - (d if cut else 0.0)) for y, d in BODY_CUT_MM]
+    st += [(float(y), 0.0, float(c)) for y, c in zip(ys, active) if y >= edge + 5]
+    return [[round(y / 1000, 6), round(d / 1000, 6), round(c / 1000, 6)] for y, d, c in st]
+
+
+def _sweep_task(design: dict, f: float, structure: str, mesh: str, body=False) -> dict:
+    """body: False (outline as designed), True (body cutout, held against twist inboard of BODY_CLAMP_MM), "free"
+    (body cutout, twist held only at the root, as every other wing) or "control" (the cutout's strips, uncut)."""
     import hashlib
     from .elastic_campaign import PLAIN_WEAVE, ROD_5x3
     from .studies.run import SPANWISE_OPTIONS, TEMPLATE_CASE
@@ -307,6 +331,11 @@ def _sweep_task(design: dict, f: float, structure: str, mesh: str) -> dict:
          "thickness_mm": 0.5, "rod": ROD_5x3 if structure == "spanwise" else None, "material": PLAIN_WEAVE, "template": TEMPLATE_CASE,
          "steps_per_cycle": 50, "cycles": 4, "span_panels": sp, "chord_panels": cp, "dt_refinements": [1, 2, 4], "numerics": mesh,
          "dt_divisor": None}
+    if body:                                                  # model the body cutout: one panel per strip
+        t["stations"] = body_stations(ch, design["half_span_mm"], cut=body in (True, "free"))
+        t["span_panels"] = len(t["stations"]) - 1
+        if structure == "chordwise" and body is True:
+            t["elastic_options"] = {"clamp_span_m": BODY_CLAMP_MM / 1000}
     t["key"] = hashlib.sha1(json.dumps(t, sort_keys=True).encode()).hexdigest()[:20]
     return t
 
@@ -322,10 +351,11 @@ def sweep(out: Path, workers: int) -> dict:
             print(f"{x['role']} {x['id']}: no final design yet, skipped")
             continue
         d = {"chords_mm": o["chords_mm"], "half_span_mm": o["half_span_mm"]}
-        for st in ("chordwise", "spanwise"):
-            for mesh in ("8x4", "21x12"):
-                for f in F:
-                    jobs.append((x, st, mesh, f, _sweep_task(d, f, st, mesh)))
+        for body in (False, True, "free", "control"):
+            for st in (("chordwise",) if body == "free" else ("chordwise", "spanwise")):
+                for mesh in ("8x4", "21x12"):
+                    for f in (F if body != "control" else [1.0]):
+                        jobs.append((x, st, mesh, f, body, _sweep_task(d, f, st, mesh, body)))
     cache_path, cache = out / "sweep-cache.jsonl", {}
     if cache_path.exists():
         for line in cache_path.read_text(encoding="utf-8").splitlines():
@@ -345,9 +375,10 @@ def sweep(out: Path, workers: int) -> dict:
                 fh.flush()
                 print(time.strftime("%H:%M:%S"), r["key"][:10], r["status"], r.get("thrust"), r.get("torque"), flush=True)
     rows = []
-    for x, st, mesh, f, t in jobs:
+    for x, st, mesh, f, body, t in jobs:
         r = cache.get(t["key"]) or {}
         rows.append({"role": x["role"], "id": x["id"], "key": t["key"], "structure": st, "mesh": mesh, "freq": f,
+                     "body_cut": body,
                      "status": r.get("status"), "chords_mm": x["optimized"]["chords_mm"],
                      "thrust": r.get("thrust"), "torque": r.get("torque"), "tip_twist": r.get("tip_twist"),
                      "half_span_mm": x["optimized"]["half_span_mm"]})
@@ -355,6 +386,11 @@ def sweep(out: Path, workers: int) -> dict:
                                   "spanwise": "0.5 mm sheet behind a 5/3 mm carbon tube that bends along the span"},
            "meshes": {"8x4": "8 x 4 panels (atlas baseline)", "21x12": "21 x 12 panels"},
            "steps": "50 steps per cycle, 4 cycles, time step halved up to twice until verified",
+           "body_cut": {"stations_mm": BODY_CUT_MM, "clamp_mm": BODY_CLAMP_MM,
+                        "note": "root leading-edge cutout for the body, from the built top wing; holes, notch and corner "
+                                "radii left out; 5 extra strips inside the first 25 mm. body_cut true: chordwise strips held "
+                                "against twist inboard of 25 mm; 'free': held only at the root; 'control': the same strips "
+                                "uncut, at 1 Hz"},
            "updated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "rows": rows}
     S.write_json(out / "sweep.json", res)
     S.write_json(S.ROOT / "atlas" / "test-wings-sweep.json", res)

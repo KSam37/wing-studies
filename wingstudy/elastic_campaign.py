@@ -286,9 +286,14 @@ def _evaluate(task: dict) -> dict:
     t0 = time.time()
     template, settings = _cases.load_case(task["template"])
     chords, hs = task["chords"], task["half_span"]
-    active = [c for c in chords if c > 0]
-    span = hs * (len(active) - 1) / (len(chords) - 1)
-    case = R.sections_case(template, settings, active, span, task["key"])
+    if task.get("stations"):                                  # explicit stations: [y, leading-edge setback, chord] in m
+        st = task["stations"]
+        case = R.sections_case(template, settings, [s[2] for s in st], st[-1][0], task["key"],
+                               ys_m=[s[0] for s in st], le_m=[s[1] for s in st])
+    else:
+        active = [c for c in chords if c > 0]
+        span = hs * (len(active) - 1) / (len(chords) - 1)
+        case = R.sections_case(template, settings, active, span, task["key"])
     case["frequency_hz"] = task["freq"]
     ov = {"dt_s": 1.0 / (task["steps_per_cycle"] * task["freq"]), "cycles": task["cycles"],
           "span_panels": task["span_panels"], "chord_panels": task["chord_panels"]}

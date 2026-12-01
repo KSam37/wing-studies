@@ -416,6 +416,8 @@ def merge_test_wings(D: dict, data: dict | None) -> int:
     tw = D.setdefault("test_wing_rows", {})
     added = 0
     for r in data["rows"]:
+        if r.get("body_cut", False) is not False:        # map stars: the outline as designed; cutout variants stay on the tab
+            continue
         if r.get("status") not in ("verified", "uncertain") or not r.get("key") or r["key"] in keyrow \
                 or not (_finite(r.get("thrust")) and _finite(r.get("torque"))):
             continue

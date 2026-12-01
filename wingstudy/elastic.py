@@ -120,6 +120,7 @@ class ElasticConfig:
     large_deflection: bool = False  # finite-rotation, length-preserving span segments
     max_bend_deg: float = 20.0      # reduced linear beam validity guard
     max_tip_deflection_fraction: float = 0.25
+    clamp_span_m: float = 0.0       # strips wholly inboard of this are held against twist (body cutout mount)
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -165,7 +166,9 @@ def _make_problem_class():
             cfg = self.elastic_config
             secs = wing.wing_cross_sections
             chords = np.array([(secs[j].chord + secs[j + 1].chord) / 2 for j in range(n)])
-            widths = np.array([float(np.linalg.norm(wing.panels[0][j].frontLeg_G)) for j in range(n)])
+            # Spanwise width of each strip: the leading leg without its chordwise part, so a strip
+            # whose leading edge steps back (body cutout) keeps its true span.
+            widths = np.array([float(np.linalg.norm(np.asarray(wing.panels[0][j].frontLeg_G)[1:])) for j in range(n)])
             radii = np.cumsum(widths) - widths / 2
             area = chords * widths
             mass = cfg.areal_density * area + cfg.rod.mass_per_length * widths
@@ -191,6 +194,11 @@ def _make_problem_class():
                 damp = cfg.uniform_c_nms_per_rad * np.eye(n) + (2 * cfg.damping_ratio / omega) * k
             else:
                 raise ValueError(f"Unknown stiffness_model {cfg.stiffness_model!r}")
+            if cfg.clamp_span_m > 0:
+                held = np.cumsum(widths) <= cfg.clamp_span_m + 1e-6
+                if held.any():
+                    k = k + np.diag(np.where(held, 1e6 * np.max(np.diag(k)), 0.0))
+                    damp = (2 * cfg.damping_ratio / omega) * k if cfg.stiffness_model == "plate" else                         cfg.uniform_c_nms_per_rad * np.eye(n) + (2 * cfg.damping_ratio / omega) * k
             added = proj @ np.diag(inertia_a) @ lower
             r = cfg.rho_inf
             am, af = (2 * r - 1) / (r + 1), r / (r + 1)

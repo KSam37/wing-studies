@@ -36,12 +36,14 @@ def load_catalog_case(case_no: int):
     raise KeyError(f"Case {case_no} not found in {', '.join(str(c) for c in CATALOGS)}")
 
 
-def sections_case(template_case, settings, chords_m, span_m, name="Elastic wing"):
-    """New straight-LE wing with equally spaced stations, sharing the template motion."""
+def sections_case(template_case, settings, chords_m, span_m, name="Elastic wing", ys_m=None, le_m=None):
+    """New wing sharing the template motion. Straight LE with equally spaced stations unless ys_m (station
+    positions) and le_m (leading-edge setback, e.g. a body cutout) are given."""
     case = copy.deepcopy(template_case)
-    ys = np.linspace(0.0, span_m, len(chords_m))
+    ys = np.linspace(0.0, span_m, len(chords_m)) if ys_m is None else ys_m
+    le = [0.0] * len(chords_m) if le_m is None else le_m
     base = template_case["sections"][0]
-    case["sections"] = [dict(base, chord_m=float(c), y_m=float(y), x_m=0.0) for c, y in zip(chords_m, ys)]
+    case["sections"] = [dict(base, chord_m=float(c), y_m=float(y), x_m=float(x)) for c, y, x in zip(chords_m, ys, le)]
     case["design_name"] = name
     case.pop("adaptive_trial", None)
     case.pop("geometry_id", None)

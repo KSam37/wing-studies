@@ -131,14 +131,16 @@ class Structure:
         return w,beta,theta
 
 
-def deformed_sections(base_sections, y, w, beta, theta):
-    """Rebuild native section frames; sheet pitch never rotates the leading-edge line."""
+def deformed_sections(base_sections, y, w, beta, theta, le_x=None):
+    """Rebuild native section frames; sheet pitch never rotates the leading-edge line. A section whose
+    leading edge is set back from the rod by le_x (body cutout) keeps that setback along its pitched chord."""
     import pterasoftware as ps
     sections = []
     prev_p, prev_R = np.zeros(3), np.eye(3)
     for i, sec in enumerate(base_sections):
-        point = np.array([0.,y[i],w[i]])
         rot = Rotation.from_euler("XYZ", [beta[i],theta[i],0.]).as_matrix()
+        # le_x is the setback behind the rod; Ptera puts the root leading edge at x = 0, so the rod is at -le_x[0].
+        point = np.array([0.,y[i],w[i]]) + (rot@np.array([le_x[i],0.,0.])-[le_x[0],0.,0.] if le_x is not None else 0.)
         relative = Rotation.from_matrix(prev_R.T@rot).as_euler("XYZ",degrees=True)
         offset = prev_R.T@(point-prev_p)
         sections.append(ps.WingCrossSection(airfoil=sec.airfoil, chord=sec.chord,
@@ -165,9 +167,15 @@ def problem_class():
                 raise ValueError("Span model supports one isolated right wing.")
             self.wm = wings[0]
             self.sections = self.wm.base_wing.wing_cross_sections
-            if any(not np.allclose(s.angles_Wcsp_to_Wcs_ixyz,0) or not np.allclose(s.Lp_Wcsp_Lpp[[0,2]],0) for s in self.sections):
-                raise ValueError("Span model requires straight leading edge and planar sections.")
+            if any(not np.allclose(s.angles_Wcsp_to_Wcs_ixyz,0) or not np.allclose(s.Lp_Wcsp_Lpp[2],0) for s in self.sections):
+                raise ValueError("Span model requires planar sections.")
             y = np.cumsum([s.Lp_Wcsp_Lpp[1] for s in self.sections])
+            # Leading-edge setback from the rod (a body cutout); zero for a straight leading edge.
+            le_x = np.cumsum([s.Lp_Wcsp_Lpp[0] for s in self.sections])
+            le_x = le_x-le_x[-1]                          # setback behind the rod (the tip is on it)
+            if np.any(le_x < -1e-12):
+                raise ValueError("Span model needs every leading edge on or behind the rod line through the tip.")
+            self.le_x = le_x if np.any(le_x > 1e-12) else None
             cls = Structure
             if config.large_deflection:
                 from .finite_span import FiniteStructure
@@ -198,6 +206,10 @@ def problem_class():
                     F = sum((np.asarray(p.forces_GP1) for p in panels),np.zeros(3))
                     mid = (panels[0].Flpp_GP1_CgP1+panels[0].Frpp_GP1_CgP1)/2
                     moment = sum((np.asarray(p.moments_GP1_CgP1)-np.cross(mid,p.forces_GP1) for p in panels),np.zeros(3))
+                    if self.le_x is not None:             # move the couple from the set-back edge to the rod
+                        back = (np.asarray(panels[-1].Blpp_GP1_CgP1)+np.asarray(panels[-1].Brpp_GP1_CgP1))/2-mid
+                        rod = mid-back/np.linalg.norm(back)*(self.le_x[j]+self.le_x[j+1])/2
+                        moment = moment+np.cross(mid-rod,F)
                     F, moment = rot.T@F, rot.T@moment
                     if cfg.large_deflection:
                         J,B = st.load_map(j)
@@ -230,7 +242,7 @@ def problem_class():
             self._record_structural_state(next_step,relative,np.r_[0.,np.diff(velocity)],0)
             prescribed = self.wm.generate_wing_at_time_step(next_step,dt)
             y_def = st.centerline()[:,1] if cfg.large_deflection else st.y
-            deformed = ps.Wing(wing_cross_sections=deformed_sections(self.sections,y_def,w,beta,theta),
+            deformed = ps.Wing(wing_cross_sections=deformed_sections(self.sections,y_def,w,beta,theta,self.le_x),
                 name=prescribed.name,Ler_Gs_Cgs=prescribed.Ler_Gs_Cgs,
                 angles_Gs_to_Wn_ixyz=prescribed.angles_Gs_to_Wn_ixyz,
                 symmetric=False,num_chordwise_panels=prescribed.num_chordwise_panels,

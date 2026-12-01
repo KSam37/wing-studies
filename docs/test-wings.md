@@ -126,6 +126,33 @@ Chordwise, 21 × 12 (thrust in N / peak torque in N·m):
 - **Mesh.** 8 × 4 reads low. At 1 Hz it gives 8–10 % less thrust and 10–11 % less torque for the top and middle wings, and 16 % less thrust and 21 % less torque for the poor wing, whose wide tip the coarse mesh resolves worst. At 2 Hz the top and middle wings read 20–23 % less torque on 8 × 4. The three wings keep their order on 8 × 4 at 1 Hz.
 - **Clamped to a bending rod.** Tip twist drops to under 1° for the top and middle wings and to ±15° for the poor wing at 1 Hz, so the wings act almost rigid. At 1 Hz thrust rises 1.5–2.4 times and torque 2.0–3.4 times, to 2.4–4.0 N·m. The two meshes agree within about 8 % in this model. This is what a bonded or clamped sheet would do, not the build.
 
+## Body cutout
+
+The built top wing has a cutout at the root leading-edge corner so it clears the body (`test-wing-top-8a3e8172-400mm_edited.step`). The cutout follows a 252.5 mm arc from the leading edge at 25 mm span to the root edge, 157.8 mm behind the leading edge, which leaves about 40 mm of chord at the root. The same cutout is applied to all three wings in `python -m wingstudy.test_wings --sweep` (`BODY_CUT_MM`). The solver gets extra stations at 0, 5, 10, 15, 20 and 25 mm, each with its leading edge set back and its chord shortened; the outline's own stations continue from 30 mm out. The 2 mm holes, the 7 × 2 mm leading-edge notch and the 1–3 mm corner radii are left out.
+
+The result depends on how the sheet is held at the root, and the strip model cannot resolve it. Inboard of 25 mm the sheet is a neck 40–90 mm wide between the root trailing-edge pin and the first rod hole at 28 mm. Two root conditions bracket it:
+
+- **Held:** the strips inboard of 25 mm cannot twist (`BODY_CLAMP_MM`).
+- **Free:** the neck twists as a 0.5 mm plate strip, clamped only at the root like every other wing in the atlas. It is soft in torsion, so the whole wing twists more and unloads.
+
+A control with the same strips but no cutout matches the uncut wing within 1 %, so the differences below come from the cutout and its root, not from the extra strips.
+
+Chordwise model, 21 × 12, 1 Hz (thrust in N / peak torque in N·m):
+
+| Wing | As designed | Cutout, held | Cutout, free |
+|---|---|---|---|
+| Top, 400 mm | 3.22 / 1.14 | 3.37 / 1.21 (+5 % / +7 %) | 2.60 / 0.85 (−19 % / −25 %) |
+| Middle, 350 mm | 2.91 / 1.16 | 3.04 / 1.24 (+5 % / +7 %) | 2.38 / 0.88 (−18 % / −24 %) |
+| Poor, 330 mm | 2.52 / 1.16 | 2.79 / 1.33 (+10 % / +15 %) | 2.41 / 1.03 (−5 % / −11 %) |
+
+- **The root condition matters more than the lost area.** Holding the neck raises thrust and torque a little, because the first 25 mm no longer twists. Letting it twist drops torque by a quarter on the top and middle wings. The build sits somewhere between the two; a bench check of how far the root patch twists under load would settle which end is closer.
+- **Order.** Held, the top wing leads from 0.75 to 1.5 Hz, as before (at 0.75 Hz the poor wing edges past the middle one). Free, the top wing leads only at 0.75 and 1 Hz; from 1.25 Hz the poor wing, whose wide 80 mm tip carries more of its load outboard, makes the most thrust, at more torque.
+- **Thrust per torque.** Free, the top wing gives 3.04 N per N·m at 1 Hz against 2.83 as designed, so the cutout costs thrust but not efficiency.
+- **Spanwise model.** The sheet is clamped to the rod there, so the cutout only removes area: about −1 % in thrust and torque for the top and middle wings, and −5 % thrust and −8 % torque for the poor wing at 1 Hz on 21 × 12.
+- **Check.** Middle, free, 1.25 Hz on 21 × 12 reads 1.41 N·m against 0.88 and 0.85 N·m at 1 and 1.5 Hz. It passed the time-step check, but the jump is out of line with its neighbours and should be re-solved before it is used.
+
+All 102 cutout and control solves are in `atlas/test-wings-sweep.json` (`body_cut`: true for held, `"free"`, `"control"`), and on the Wings to build tab, where a switch picks which version the charts show. The stars on the Wing map are still the wings as designed.
+
 ## Earlier rule, superseded
 
 The first run held every wing to 1 N·m on the fine mesh. Because the fine mesh reads about 11 % more torque, the search had to get back under budget before it could climb, and it did so by cutting span in 20 mm steps (top wing 400 → 340 mm, 3.13 → 2.49 N) before climbing to 2.59 N. The middle and poor wings were resized to 1 N·m the same way (316 and 306 mm). The rule above replaced this: on a finer mesh the design's own torque is the limit.

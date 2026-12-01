@@ -60,5 +60,23 @@ class StepMatchesPage(unittest.TestCase):
         self.assertEqual(out, step_text(XY, 0.5, "test", "test wing", "2026-01-01T00:00:00"))
 
 
+class BodyCut(unittest.TestCase):
+    """The body cutout's stations: set back and shortened inside 25 mm, the outline as designed beyond it."""
+    def test_stations(self):
+        from wingstudy.test_wings import body_stations, BODY_CUT_MM
+        ch = [200, 180, 150, 120, 90, 60, 40, 25, 10]                   # 9 stations over 400 mm: 50 mm apart
+        st = body_stations(ch, 400.0)
+        self.assertEqual([round(s[0] * 1000, 3) for s in st], [y for y, _ in BODY_CUT_MM] + [50, 100, 150, 200, 250, 300, 350, 400])
+        root, edge = st[0], st[len(BODY_CUT_MM) - 1]
+        self.assertAlmostEqual(root[1] * 1000, 157.77, places=2)
+        self.assertAlmostEqual((root[1] + root[2]) * 1000, 200, places=2)   # trailing edge unchanged
+        self.assertEqual(edge[1], 0.0)
+        self.assertAlmostEqual(edge[2] * 1000, 200 - 20 * 25 / 50, places=3)
+        self.assertTrue(all(s[1] == 0 for s in st[len(BODY_CUT_MM):]))
+        ctrl = body_stations(ch, 400.0, cut=False)
+        self.assertEqual([s[0] for s in ctrl], [s[0] for s in st])
+        self.assertTrue(all(s[1] == 0 for s in ctrl))
+
+
 if __name__ == "__main__":
     unittest.main()
