@@ -298,44 +298,51 @@ def smooth(out: Path, keys, budget: float, workers: int, resize: bool = False, r
 # holes, the 7 x 2 mm leading-edge notch and the 1-3 mm corner radii are left out.
 BODY_CUT_MM = ((0.0, 157.77), (5.0, 146.49), (10.0, 133.73), (15.0, 118.36), (20.0, 98.0), (25.0, 0.0))
 BODY_CLAMP_MM = 25.0   # held against twist inboard of here: root trailing-edge pin plus the first leading-edge hole (28 mm)
+# Wings as built: the paper template printed shrunk to fit the printer's margins. Measured on the built top wing
+# (2026-12-01): 390 mm root to tip and 365 mm from the tip to the cutout along the leading edge, against 400 and 375 as
+# designed. Least-squares scale of the two; assumed uniform (outline, chords and cutout all shrink together).
+AS_BUILT = {"top": round((390 * 400 + 365 * 375) / (400 ** 2 + 375 ** 2), 4)}
 
 
-def body_stations(chords_mm: list, half_span_mm: float, cut: bool = True) -> list:
+def body_stations(chords_mm: list, half_span_mm: float, cut: bool = True, scale: float = 1.0) -> list:
     """[y, leading-edge setback, chord] in m for an outline with the body cutout: the cutout's own stations, then the
     outline's stations from 30 mm out (one within 5 mm of the cutout's edge is dropped). Chords are the outline's,
-    read linearly between its stations, less the setback. cut=False keeps the same stations at full chord (control)."""
+    read linearly between its stations, less the setback. cut=False keeps the same stations at full chord (control).
+    scale shrinks the cutout with the outline (a wing built from a scaled print; pass the outline already scaled)."""
     import numpy as np
     active = [c for c in chords_mm if c > 0]
     span = half_span_mm * (len(active) - 1) / (len(chords_mm) - 1)
     ys = np.linspace(0, span, len(active))
-    edge = BODY_CUT_MM[-1][0]
-    st = [(y, d if cut else 0.0, float(np.interp(y, ys, active)) - (d if cut else 0.0)) for y, d in BODY_CUT_MM]
-    st += [(float(y), 0.0, float(c)) for y, c in zip(ys, active) if y >= edge + 5]
+    pts = [(y * scale, d * scale) for y, d in BODY_CUT_MM]
+    edge = pts[-1][0]
+    st = [(y, d if cut else 0.0, float(np.interp(y, ys, active)) - (d if cut else 0.0)) for y, d in pts]
+    st += [(float(y), 0.0, float(c)) for y, c in zip(ys, active) if y >= edge + 5 * scale]
     return [[round(y / 1000, 6), round(d / 1000, 6), round(c / 1000, 6)] for y, d, c in st]
 
 
-def _sweep_task(design: dict, f: float, structure: str, mesh: str, body=False) -> dict:
+def _sweep_task(design: dict, f: float, structure: str, mesh: str, body=False, scale: float = 1.0) -> dict:
     """body: False (outline as designed), True (body cutout, held against twist inboard of BODY_CLAMP_MM), "free"
-    (body cutout, twist held only at the root, as every other wing) or "control" (the cutout's strips, uncut)."""
+    (body cutout, twist held only at the root, as every other wing) or "control" (the cutout's strips, uncut).
+    scale: the wing as built from a shrunk print; design is the outline as designed and is scaled here."""
     import hashlib
     from .elastic_campaign import PLAIN_WEAVE, ROD_5x3
     from .studies.run import SPANWISE_OPTIONS, TEMPLATE_CASE
     import numpy as np
-    ch = design["chords_mm"]
+    ch = [c * scale for c in design["chords_mm"]] if scale != 1.0 else design["chords_mm"]
     if mesh == "8x4" and len(ch) > 9:                         # a 22-station final outline, read at the atlas's 9 stations
         ch = [round(float(np.interp(j / 8, np.linspace(0, 1, len(ch)), ch)), 3) for j in range(9)]
     sp, cp = (8, 4) if mesh == "8x4" else (21, 12)
     t = {"level": "t0.50" if structure == "chordwise" else "t0.50r", "freq": f, "chords": [round(c / 1000, 6) for c in ch],
-         "half_span": round(design["half_span_mm"] / 1000, 6),
+         "half_span": round(design["half_span_mm"] * scale / 1000, 6),
          "elastic_options": dict(SPANWISE_OPTIONS) if structure == "spanwise" else {},
          "thickness_mm": 0.5, "rod": ROD_5x3 if structure == "spanwise" else None, "material": PLAIN_WEAVE, "template": TEMPLATE_CASE,
          "steps_per_cycle": 50, "cycles": 4, "span_panels": sp, "chord_panels": cp, "dt_refinements": [1, 2, 4], "numerics": mesh,
          "dt_divisor": None}
     if body:                                                  # model the body cutout: one panel per strip
-        t["stations"] = body_stations(ch, design["half_span_mm"], cut=body in (True, "free"))
+        t["stations"] = body_stations(ch, design["half_span_mm"] * scale, cut=body in (True, "free"), scale=scale)
         t["span_panels"] = len(t["stations"]) - 1
         if structure == "chordwise" and body is True:
-            t["elastic_options"] = {"clamp_span_m": BODY_CLAMP_MM / 1000}
+            t["elastic_options"] = {"clamp_span_m": round(BODY_CLAMP_MM * scale / 1000, 6)}
     t["key"] = hashlib.sha1(json.dumps(t, sort_keys=True).encode()).hexdigest()[:20]
     return t
 
@@ -355,7 +362,13 @@ def sweep(out: Path, workers: int) -> dict:
             for st in (("chordwise",) if body == "free" else ("chordwise", "spanwise")):
                 for mesh in ("8x4", "21x12"):
                     for f in (F if body != "control" else [1.0]):
-                        jobs.append((x, st, mesh, f, body, _sweep_task(d, f, st, mesh, body)))
+                        jobs.append((x, st, mesh, f, body, 1.0, _sweep_task(d, f, st, mesh, body)))
+        k = AS_BUILT.get(x["role"])
+        for body in ((True, "free") if k else ()):
+            for st in (("chordwise",) if body == "free" else ("chordwise", "spanwise")):
+                for mesh in ("8x4", "21x12"):
+                    for f in F:
+                        jobs.append((x, st, mesh, f, body, k, _sweep_task(d, f, st, mesh, body, k)))
     cache_path, cache = out / "sweep-cache.jsonl", {}
     if cache_path.exists():
         for line in cache_path.read_text(encoding="utf-8").splitlines():
@@ -375,13 +388,13 @@ def sweep(out: Path, workers: int) -> dict:
                 fh.flush()
                 print(time.strftime("%H:%M:%S"), r["key"][:10], r["status"], r.get("thrust"), r.get("torque"), flush=True)
     rows = []
-    for x, st, mesh, f, body, t in jobs:
+    for x, st, mesh, f, body, k, t in jobs:
         r = cache.get(t["key"]) or {}
         rows.append({"role": x["role"], "id": x["id"], "key": t["key"], "structure": st, "mesh": mesh, "freq": f,
-                     "body_cut": body,
-                     "status": r.get("status"), "chords_mm": x["optimized"]["chords_mm"],
+                     "body_cut": body, "as_built": k if k != 1.0 else None,
+                     "status": r.get("status"), "chords_mm": [round(c * k, 2) for c in x["optimized"]["chords_mm"]],
                      "thrust": r.get("thrust"), "torque": r.get("torque"), "tip_twist": r.get("tip_twist"),
-                     "half_span_mm": x["optimized"]["half_span_mm"]})
+                     "half_span_mm": round(x["optimized"]["half_span_mm"] * k, 1)})
     res = {"freqs": F, "models": {"chordwise": "0.5 mm sheet pivoting on a rigid leading edge (FAAV model)",
                                   "spanwise": "0.5 mm sheet behind a 5/3 mm carbon tube that bends along the span"},
            "meshes": {"8x4": "8 x 4 panels (atlas baseline)", "21x12": "21 x 12 panels"},
@@ -391,6 +404,10 @@ def sweep(out: Path, workers: int) -> dict:
                                 "radii left out; 5 extra strips inside the first 25 mm. body_cut true: chordwise strips held "
                                 "against twist inboard of 25 mm; 'free': held only at the root; 'control': the same strips "
                                 "uncut, at 1 Hz"},
+           "as_built": {"scale": AS_BUILT,
+                        "note": "rows with as_built set: the wing as cut, from a paper template the printer shrank to fit its "
+                                "margins. Measured on the built top wing: 390 mm root to tip, 365 mm tip to cutout along the "
+                                "leading edge (designed 400 and 375). Outline, chords and cutout scaled uniformly."},
            "updated": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), "rows": rows}
     S.write_json(out / "sweep.json", res)
     S.write_json(S.ROOT / "atlas" / "test-wings-sweep.json", res)

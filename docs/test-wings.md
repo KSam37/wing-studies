@@ -153,6 +153,22 @@ Chordwise model, 21 × 12, 1 Hz (thrust in N / peak torque in N·m):
 
 All 102 cutout and control solves are in `atlas/test-wings-sweep.json` (`body_cut`: true for held, `"free"`, `"control"`), and on the Wings to build tab, where a switch picks which version the charts show. The stars on the Wing map are still the wings as designed.
 
+## As built
+
+The paper template for the top wing printed small: the outline ran to the page edges for borderless printing, the printer could not do that, and it shrank each page to fit its margins. The built wing measures 390 mm from root to tip and 365 mm from the tip to the cutout along the leading edge, against 400 and 375 mm as designed. The least-squares scale of the two is 0.9742 (`AS_BUILT` in `wingstudy/test_wings.py`). The sweep solves this wing too, with the outline, chords and cutout scaled uniformly; the chord scale was not measured. Rows with `as_built` set in `atlas/test-wings-sweep.json` are these solves. Compare test results with them, not with the 400 mm design.
+
+Top wing as built, 21 × 12 (thrust in N / peak torque in N·m; in brackets, the change from the full-size wing with the same cutout and root):
+
+| Model, root | 0.75 Hz | 1 Hz | 1.25 Hz | 1.5 Hz | 2 Hz |
+|---|---|---|---|---|---|
+| Chordwise, held | 2.10 / 1.01 (−6 % / −5 %) | 3.22 / 1.17 (−5 % / −4 %) | 4.31 / 1.28 (−4 % / −3 %) | 5.31 / 1.38 (−3 % / −4 %) | 7.01 / 1.59 (+2 % / +4 %) |
+| Chordwise, free | 1.72 / 0.77 (−4 % / −3 %) | 2.51 / 0.84 (−3 % / −2 %) | 3.19 / 0.85 (−2 % / −2 %) | 3.76 / 0.88 (−2 % / −5 %) | 4.64 / 0.99 (−3 % / −7 %) |
+| Spanwise | 3.16 / 1.98 (−9 % / −10 %) | 5.44 / 2.88 (−8 % / −10 %) | 8.21 / 3.90 (−7 % / −9 %) | 11.33 / 4.99 (−7 % / −8 %) | 17.98 / 7.24 (−4 % / −7 %) |
+
+The chordwise numbers drop less than the 5 % loss of area because the smaller wing also twists a little less. The spanwise model, where the sheet barely twists, drops close to what the smaller area and span alone give. All 30 solves verified. On the Wings to build tab the switch shows the as-built wing; only the top wing has these rows.
+
+Future cutting templates keep the outline inside normal printer margins and carry a scale bar to measure before cutting.
+
 ## Earlier rule, superseded
 
 The first run held every wing to 1 N·m on the fine mesh. Because the fine mesh reads about 11 % more torque, the search had to get back under budget before it could climb, and it did so by cutting span in 20 mm steps (top wing 400 → 340 mm, 3.13 → 2.49 N) before climbing to 2.59 N. The middle and poor wings were resized to 1 N·m the same way (316 and 306 mm). The rule above replaced this: on a finer mesh the design's own torque is the limit.

@@ -77,6 +77,18 @@ class BodyCut(unittest.TestCase):
         self.assertEqual([s[0] for s in ctrl], [s[0] for s in st])
         self.assertTrue(all(s[1] == 0 for s in ctrl))
 
+    def test_scaled(self):
+        """A wing built from a shrunk print: the cutout shrinks with the outline."""
+        from wingstudy.test_wings import body_stations, BODY_CUT_MM
+        ch = [200, 180, 150, 120, 90, 60, 40, 25, 10]
+        k = 0.9
+        st = body_stations([c * k for c in ch], 400.0 * k, scale=k)
+        full = body_stations(ch, 400.0)
+        self.assertEqual(len(st), len(full))
+        for a, b in zip(st, full):
+            for u, v in zip(a, b):
+                self.assertAlmostEqual(u, v * k, places=5)
+
 
 if __name__ == "__main__":
     unittest.main()
