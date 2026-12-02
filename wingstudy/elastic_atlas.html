@@ -189,6 +189,7 @@ table.cov .cov-n{font-size:1.15em;font-weight:600;font-variant-numeric:tabular-n
     <button data-t="conv">Convergence</button>
     <button data-t="elastic">Elasticity effects</button>
     <button data-t="freq">Frequency effects</button>
+    <button data-t="fly">Swim vs fly</button>
   </nav>
   <a class="iconbtn" id="newstudy" href="../new/" title="Set up a study with the wings you picked">New study</a>
   <button class="iconbtn" id="theme" title="Switch light / dark">Light / dark</button>
@@ -273,6 +274,7 @@ table.cov .cov-n{font-size:1.15em;font-weight:600;font-variant-numeric:tabular-n
 <section class="tab" id="t-opt"></section>
 <section class="tab" id="t-conv"></section>
 <section class="tab" id="t-freq"></section>
+<section class="tab" id="t-fly"></section>
 </main>
 <div class="tip" id="tip"></div>
 <dialog id="viewer"><div class="dlg-h"><h3 id="v-title" style="margin:0"></h3><button class="iconbtn" onclick="viewer.close()">Close</button></div><div class="dlg-b" id="v-body"></div></dialog>
@@ -1989,21 +1991,152 @@ function coverageSpanCard(){const st=STUDY['2026-11-25-coverage-spanwise'];if(!s
       +lineChart({series:[{name:'Chordwise only',color:css('--s1'),line:false,points:pairs.map(([j,i])=>({x:C.Q[j],y:C.T[j],row:j,tip:tip(j,i,0)}))},{name:'Span + chord',color:css('--s2'),line:false,points:pairs.map(([j,i])=>({x:C.Q[i],y:C.T[i],row:i,tip:tip(j,i,1)}))}],
         links:pairs.map(([j,i])=>[{x:C.Q[j],y:C.T[j]},{x:C.Q[i],y:C.T[i]}]),xlabel:'Peak fluid root torque (N·m)',ylabel:'Mean thrust (N)',w:1000,h:300,xfmt:x=>fmt(x,2)})}
   return h+`<p class="tiny muted">The other ${(rows.filter(ok).length-pairs.length).toLocaleString()} verified spanwise wings have no chordwise solve yet, so they appear on the Wing map but not in the matched comparison above.</p></div>`}
+/* ---------- Swim vs fly ---------- */
+// Rigid outlines from the water campaigns, carried to air without new solves (wingstudy/flight_scaling.py).
+// Ptera's UVLM is inviscid: at a fixed advance ratio U/(f·R) a rigid wing's mean force and fluid root torque scale as
+// rho·f², so F_air = F_water·(rho_air/rho_water)·(f_air/f_water)² at a flight speed U_air = 0.5 m/s·f_air/f_water along
+// the flapping axis. Viscosity enters only the wake vortex-core growth model. Elastic rows are left out: their passive
+// pitch depends on the ratio of fluid to structural loads, which drops ~830x in air, so they cannot be rescaled.
+// The fluid torque excludes the wing's own inertia, negligible in water at 1 Hz; in air it dominates, so it is added for
+// a 0.5 mm carbon sheet: I_root·(peak flap acceleration), with I_root = areal density·∫c(y)·y² dy about the flap axis.
+// "Lift" is the mean force along the flapping axis: what holds up a flapper whose flap axis points up.
+const FLY_RHO_W=998.2, FLY_RHO_A=1.204, FLY_R=FLY_RHO_A/FLY_RHO_W, FLY_G=9.81;
+const FLY_SIGMA=1550*0.0005;     // kg/m², 0.5 mm plain-weave carbon (the FAAV sheet)
+const FLY_ACC=20.6967;           // peak flap angular acceleration ÷ f² (rad/s² per Hz²), −26°…+34° stroke; flight_scaling.py
+const FLY={fa:20,mass:300,fmax:30,budget:LIM};
+const FLY_BUDGETS=[0.75,1,1.25,1.5];
+const FLY_COL={swim:'--s1',fly:'--s2',both:'--s7'}, FLY_NAME={swim:'Best swimmer',fly:'Best flyer',both:'Best at both'};
+function setFly(k,v){if(!(isFinite(v)&&v>0))return;FLY[k]=v;renderFly()}
+let FLY_POOL=null;
+function flyPool(){if(FLY_POOL)return FLY_POOL;const seen=new Set(),out=[];
+  for(let i=0;i<N;i++){if(isCat(i)||EXTRA[i]||BASE_OF[C.m[i]]!=='rigid'||D.freqs[C.f[i]]!==1||!GOOD.has(STATUS[C.S[i]])||MESH_OF(i)!==SEARCH_MESH||!(C.T[i]>0)||!(C.Q[i]>0))continue;
+    if(seen.has(C.k[i]))continue;seen.add(C.k[i]);
+    const o=designOutline(i);let J=0;   // ∫c(y)·y² dy, chords linear between stations, m⁴
+    for(let j=1;j<o.length;j++){const y1=o[j-1][0]/1000,y2=o[j][0]/1000,c1=o[j-1][1]/1000,c2=o[j][1]/1000,hh=y2-y1;if(!(hh>0))continue;
+      const k=(c2-c1)/hh,a=c1-k*y1;J+=a*(y2**3-y1**3)/3+k*(y2**4-y1**4)/4}
+    const I=FLY_SIGMA*J;out.push({i,T:C.T[i],Q:C.Q[i],I,mass:FLY_SIGMA*AREA[i]*1e-4,Qeff:C.Q[i]+FLY_ACC*I/FLY_R})}
+  return FLY_POOL=out}
+// Everything at 1 Hz in water; in air at frequency f (Hz):
+const flyAt=(x,f)=>{const s=FLY_R*f*f;return {L:x.T*s,Mfl:x.Q*s,Min:FLY_ACC*x.I*f*f,P:x.Q*s*OMEGA_PER_HZ*f}};
+const flyPhi=x=>x.T/x.Qeff;                                     // lift per root torque in air, N per N·m; any frequency
+const flyShare=()=>FLY.mass/1000*FLY_G/2;                        // weight per wing, N
+const flyFreq=x=>Math.sqrt(flyShare()/(x.T*FLY_R));              // air frequency at which the wing carries its share
+function flyPicks(P){let swim=null,fly=null,both=null,bs=-1;
+  for(const x of P){if(x.Q<=FLY.budget+1e-9&&(!swim||x.T>swim.T))swim=x;if(flyFreq(x)<=FLY.fmax+1e-9&&(!fly||flyPhi(x)>flyPhi(fly)))fly=x}
+  if(swim&&fly)for(const x of P){if(x.Q>FLY.budget+1e-9||flyFreq(x)>FLY.fmax+1e-9)continue;const s=Math.min(x.T/swim.T,flyPhi(x)/flyPhi(fly));if(s>bs){bs=s;both=x}}
+  return {swim,fly,both}}
+function flyScatter({pts,front=[],marks=[],xlabel,ylabel,w=1000,h=380,hline=null,hlabel='',xmax=null}){
+  const m={l:56,r:16,t:14,b:42};if(xmax!=null){pts=pts.filter(p=>p.x<=xmax);front=front.filter(p=>p.x<=xmax)}
+  const xs=pts.map(p=>p.x),ys=pts.map(p=>p.y).concat(hline!=null?[hline]:[]);
+  const xhi=(xmax??Math.max(...xs))*1.04,yhi=Math.max(...ys)*1.06,X=v=>m.l+(w-m.l-m.r)*v/xhi,Y=v=>h-m.b-(h-m.t-m.b)*v/yhi;
+  let g='';
+  niceTicks(0,yhi,5).forEach(t=>g+=`<line class="gl" x1="${m.l}" x2="${w-m.r}" y1="${Y(t)}" y2="${Y(t)}"/><text x="${m.l-6}" y="${Y(t)+4}" text-anchor="end">${t}</text>`);
+  niceTicks(0,xhi,8).forEach(t=>g+=`<text x="${X(t)}" y="${h-m.b+15}" text-anchor="middle">${t}</text>`);
+  g+=`<line class="ax" x1="${m.l}" x2="${w-m.r}" y1="${h-m.b}" y2="${h-m.b}"/><text x="${(w+m.l)/2}" y="${h-6}" text-anchor="middle">${xlabel}</text><text transform="translate(14 ${(h-m.b+m.t)/2}) rotate(-90)" text-anchor="middle">${ylabel}</text>`;
+  if(hline!=null)g+=`<line x1="${m.l}" x2="${w-m.r}" y1="${Y(hline)}" y2="${Y(hline)}" stroke="var(--text-2)" stroke-dasharray="5 4"/><text x="${w-m.r-4}" y="${Y(hline)-5}" text-anchor="end">${hlabel}</text>`;
+  for(const p of pts)g+=`<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="3" fill="${p.hollow?'none':'var(--muted)'}" fill-opacity=".35" stroke="var(--muted)" stroke-opacity="${p.hollow?.5:0}" data-row="${p.row}" data-tip="${esc(p.tip)}" style="cursor:pointer"/>`;
+  if(front.length)g+=`<polyline fill="none" stroke="var(--text)" stroke-width="1.5" stroke-linejoin="round" points="${front.map(p=>X(p.x).toFixed(1)+','+Y(p.y).toFixed(1)).join(' ')}"/>`;
+  for(const k of marks.slice().reverse()){const cx=X(k.x),cy=Y(k.y);g+=`<circle cx="${cx}" cy="${cy}" r="${k.r||6}" fill="${k.color}" stroke="var(--surface)" stroke-width="2" data-row="${k.row}" data-tip="${esc(k.tip)}" style="cursor:pointer"/>`}
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" style="display:block" role="img" aria-label="${esc(ylabel)} against ${esc(xlabel)}">${g}</svg>`}
+// Upper-left frontier: the most of y available at or below each x.
+function flyFront(pts){const s=pts.slice().sort((a,b)=>a.x-b.x),out=[];let best=-Infinity;for(const p of s)if(p.y>best){best=p.y;out.push(p)}return out}
+function flyTip(x,f){const a=flyAt(x,f),i=x.i;return `<b>${esc(configName(i))}</b><br>${Math.round(SPAN[i])} mm half-span · ${fmt(AREA[i],0)} cm² · ${fmt(x.mass*1000,1)} g as 0.5 mm carbon`
+  +`<br>Water, 1 Hz: ${fmt(x.T,2)} N thrust at ${fmt(x.Q,2)} N·m`+`<br>Air, ${fmt(f,1)} Hz: ${fmt(a.L,2)} N lift at ${fmt(a.Mfl+a.Min,2)} N·m (${fmt(a.Mfl,2)} fluid + ${fmt(a.Min,2)} wing inertia)`
+  +`<br>Carries ${fmt(FLY.mass,0)} g at ${fmt(flyFreq(x),1)} Hz<br><span class="muted">${esc(studyOf(i))} · ${C.k[i]} · click for the Wing map</span>`}
+function renderFly(){const el=$('#t-fly');if(!el)return;const P=flyPool();
+  let h=`<h2>Swim vs fly: which outlines could also fly</h2>`;
+  if(!P.length){el.innerHTML=h+'<p class="small">No rigid 1 Hz rows on the 8 × 4 mesh in this snapshot.</p>';return}
+  const pk=flyPicks(P),share=flyShare(),fa=FLY.fa,mot=pwrLimit();
+  h+=`<p class="lede">Every simulation in this atlas is in water. This tab takes the ${P.length.toLocaleString()} rigid outlines solved at 1 Hz on the 8 × 4 mesh and carries them into air, then asks which could hold a flapping robot up, and which one is best at both. No new solves: it is a rescaling of results already in the atlas, with the wing's own inertia added. Read it as a heuristic, not a prediction.</p>`;
+  h+=`<div class="card"><h3>What the simulations can and cannot say about flight</h3><ul class="f small" style="max-width:980px">
+    <li><b>No air runs exist.</b> Every solve used water (ρ = ${FLY_RHO_W} kg/m³). Mean lift was never recorded either: the newer planned studies store only the RMS of the oscillating vertical force, which averages to about zero and cannot carry weight.</li>
+    <li><b>Rigid wings rescale exactly in the fluid model.</b> Ptera's vortex-lattice method is inviscid, so at the same advance ratio U/(f·R) force and torque are proportional to ρ·f². A 1 Hz water result becomes air at f Hz by the factor (${FLY_RHO_A}/${FLY_RHO_W})·f² = f²/${fmt(1/FLY_R,0)}, at a flight speed of 0.5·f m/s along the flapping axis. Viscosity enters only the wake core-growth model.</li>
+    <li><b>"Lift" here is the mean force along the flapping axis</b>, the same force that pushes the swimmer forward. A flyer uses it by pointing its flap axis up, as tail-sitter flappers do. Weight carried by a fixed wing in forward flight, and true hover (zero speed), are outside this data.</li>
+    <li><b>The wing's own inertia is added.</b> The atlas torque is fluid torque only. In water at 1 Hz the wing's inertia adds a median ${fmt(100*median(P.map(x=>FLY_ACC*x.I/x.Q)),1)} %; in air it is a median ${fmt(median(P.map(x=>FLY_ACC*x.I/FLY_R/x.Q)),1)}× the fluid torque. It is computed for a 0.5 mm carbon sheet (${fmt(FLY_SIGMA,3)} kg/m²) at the stroke's peak acceleration (${fmt(FLY_ACC,2)}·f² rad/s²). The air torque is fluid peak plus inertia peak, an upper estimate, since they need not peak together.</li>
+    <li><b>Left out:</b> every flexible wing, including the FAAV build. Passive pitch is set by fluid against structural loads, and the fluid load falls about ${fmt(1/FLY_R,0)}× in air, so the sheet would twist under its own inertia instead; only new solves can say how. Also left out: the rigid catalog (mixed numerics and waveforms) and 0.75 and 1.25 Hz rows (each maps to a different flight speed).</li></ul></div>`;
+  const num=(k,v,wd,a)=>`<input type="number" ${a} value="${v}" style="width:${wd}px" onchange="setFly('${k}',+this.value)">`;
+  h+=`<div class="card"><div class="ctl small" style="margin:0">
+    <label>Air flapping frequency <input type="range" min="5" max="40" step="1" value="${fa}" oninput="this.nextElementSibling.textContent=this.value+' Hz'" onchange="setFly('fa',+this.value)"> <b>${fa} Hz</b></label>
+    <label>Robot mass ${num('mass',FLY.mass,64,'min="10" step="10"')} g <span class="muted">(assumed; set yours)</span></label>
+    <label>Fastest flapping the drive allows ${num('fmax',FLY.fmax,52,'min="1" max="80" step="1"')} Hz</label>
+    <span class="chips"><span class="muted">Swim torque budget</span>${FLY_BUDGETS.map(b=>`<button class="chip ${b===FLY.budget?'':'off'}" onclick="setFly('budget',${b})">≤ ${b} N·m</button>`).join('')}</span></div>
+    <p class="tiny muted" style="margin:6px 0 0">Each wing carries half the weight: ${fmt(share,2)} N. Motor share per wing from Top performing wings: ${fmt(mot,1)} W.</p></div>`;
+  // Figure 1: lift vs root torque in air
+  const pts1=P.map(x=>{const a=flyAt(x,fa);return {x:a.Mfl+a.Min,y:a.L,row:x.i,tip:flyTip(x,fa)}});
+  const mk=(f,key,fx,fy,o={})=>pk[key]?[{x:fx(pk[key]),y:fy(pk[key]),color:css(FLY_COL[key]),label:FLY_NAME[key],row:pk[key].i,tip:flyTip(pk[key],f),...o}]:[];
+  const at=x=>flyAt(x,fa),nAbove=P.filter(x=>at(x).L>=share).length;
+  const xs1=pts1.map(p=>p.x).sort((a,b)=>a-b),x99=xs1[Math.floor(0.99*(xs1.length-1))],nOut=pts1.filter(p=>p.x>x99).length;
+  h+=`<div class="card"><h3>Lift against root torque in air at ${fa} Hz</h3><p class="small" style="max-width:980px">At ${fa} Hz, ${nAbove.toLocaleString()} of ${P.length.toLocaleString()} outlines lift their ${fmt(share,2)} N share of a ${fmt(FLY.mass,0)} g robot (above the dashed line)${nAbove?`, at a peak root torque of at least ${fmt(Math.min(...P.filter(x=>at(x).L>=share).map(x=>at(x).Mfl+at(x).Min)),2)} N·m`:''}. The black line is the frontier: the most lift any outline gives at or below each torque.</p>`
+    +legend([[css('--muted'),'rigid outline, 1 Hz water result rescaled'],...['swim','fly','both'].filter(k=>pk[k]).map(k=>[css(FLY_COL[k]),FLY_NAME[k]])])
+    +flyScatter({pts:pts1,front:flyFront(pts1),marks:[...mk(fa,'swim',x=>at(x).Mfl+at(x).Min,x=>at(x).L,{r:9}),...mk(fa,'fly',x=>at(x).Mfl+at(x).Min,x=>at(x).L,{r:7}),...mk(fa,'both',x=>at(x).Mfl+at(x).Min,x=>at(x).L,{r:5})],
+      xlabel:'Peak root torque in air: fluid + wing inertia (N·m, upper estimate)',ylabel:'Mean lift per wing (N)',hline:share,hlabel:`weight share, ${fmt(FLY.mass,0)} g robot`,xmax:x99})
+    +`<p class="tiny muted">The ${nOut} highest-torque outlines (top 1 %) are off the right edge so the rest can be read. Flight speed along the flap axis implied by the rescaling: ${fmt(0.5*fa,1)} m/s. Hover any point for its numbers in both fluids; click to open it on the Wing map.</p></div>`;
+  // Picks
+  h+=flyPicksCard(pk);
+  // Figure 2: swim vs fly
+  const inB=P.filter(x=>x.Q<=FLY.budget+1e-9),pts2=inB.map(x=>({x:x.T,y:flyPhi(x),row:x.i,tip:flyTip(x,flyFreq(x)),hollow:flyFreq(x)>FLY.fmax+1e-9}));
+  const front2=(()=>{const s=pts2.filter(p=>!p.hollow).sort((a,b)=>b.x-a.x),out=[];let best=-Infinity;for(const p of s)if(p.y>best){best=p.y;out.push(p)}return out.reverse()})();
+  const rho=spearman(inB.map(x=>x.T),inB.map(flyPhi));
+  h+=`<div class="card"><h3>Swimming against flying, outline by outline</h3><p class="small" style="max-width:980px">Wings within the ${FLY.budget} N·m swim budget. Across them, swim thrust and flight lift-per-torque rank the outlines broadly alike (Spearman ρ = ${fmt(rho,2)}), and the best of each sit together at the top right: the trade-off frontier (black) is short. Among rigid outlines, the shape is not where swimming and flying conflict. ${pk.both&&pk.swim&&pk.fly?`The best-at-both wing keeps ${fmt(100*pk.both.T/pk.swim.T,0)} % of the best swim thrust and ${fmt(100*flyPhi(pk.both)/flyPhi(pk.fly),0)} % of the best flight lift per torque.`:''}</p>`
+    +legend([[css('--muted'),`within budget; hollow: needs more than ${FLY.fmax} Hz to carry ${fmt(FLY.mass,0)} g`],...['swim','fly','both'].filter(k=>pk[k]).map(k=>[css(FLY_COL[k]),FLY_NAME[k]+(pk[k].Q>FLY.budget+1e-9?` (over the swim budget at ${fmt(pk[k].Q,2)} N·m, not drawn)`:'')])])
+    +flyScatter({pts:pts2,front:front2,marks:[...mk(0,'swim',x=>x.T,flyPhi,{r:9}),...mk(0,'fly',x=>x.T,flyPhi,{r:7}),...mk(0,'both',x=>x.T,flyPhi,{r:5})].map(k=>({...k,tip:flyTip(P.find(x=>x.i===k.row),flyFreq(P.find(x=>x.i===k.row)))})),
+      xlabel:`Swim: mean thrust in water at 1 Hz (N), peak fluid torque ≤ ${FLY.budget} N·m`,ylabel:'Fly: lift ÷ root torque in air (N per N·m)',h:340})
+    +`<p class="tiny muted">Lift per root torque in air does not depend on the air frequency: lift and both torque parts all scale with f². It is T ÷ (Q + ${fmt(FLY_ACC/FLY_R,0)}·I) from the 1 Hz water thrust T, fluid torque Q and the wing's root mass moment I.</p></div>`;
+  h+=flyWhyCard(pk.both||pk.swim);
+  h+=`<div class="card"><h3>Getting real air runs</h3><ol class="small" style="max-width:980px;margin:4px 0 0;padding-left:20px">
+    <li><b>Cheapest: a rigid design set in air.</b> Add a fluid choice (water or air: ρ and ν) to the study spec, its browser port and the solver settings, then solve the three picks and a few dozen frontier outlines rigid at 10, 20 and 30 Hz, both at the matched speed (0.5·f m/s, which checks this rescaling) and at 0.5 m/s (near hover). Rigid 8 × 4 solves take seconds each, so this is minutes of compute. It changes the code identity, which is intended.</li>
+    <li><b>Then the flexible sheet in air.</b> The chordwise model takes the fluid density for its added-mass term already; run the FAAV build and the picks in air to see how passive pitch behaves when the sheet's inertia, not the water, drives it.</li>
+    <li><b>Hover needs pitch.</b> These rigid wings flap at zero incidence. True hover needs a feathering stroke, which is a new motion, not a new fluid.</li></ol></div>`;
+  el.innerHTML=h}
+function spearman(a,b){const rk=v=>{const o=v.map((x,i)=>[x,i]).sort((p,q)=>p[0]-q[0]),r=new Array(v.length);o.forEach(([,i],k)=>r[i]=k);return r},ra=rk(a),rb=rk(b),n=a.length;
+  const ma=(n-1)/2;let s=0,sa=0,sb=0;for(let i=0;i<n;i++){s+=(ra[i]-ma)*(rb[i]-ma);sa+=(ra[i]-ma)**2;sb+=(rb[i]-ma)**2}return s/Math.sqrt(sa*sb)}
+function flyPicksCard(pk){const keys=['swim','fly','both'].filter(k=>pk[k]);
+  const why={swim:`Most water thrust with peak fluid torque ≤ ${FLY.budget} N·m (the Top performing wings rule, rigid).`,
+    fly:`Least root torque in air to carry ${fmt(FLY.mass,0)} g, flapping at ≤ ${FLY.fmax} Hz.`,
+    both:`Within both limits, the highest of the lower of its two scores: swim thrust ÷ the best swimmer's, and lift per torque ÷ the best flyer's.`};
+  const none=!pk.fly?`<p class="small"><span class="pill bad">no flyer</span> No outline carries ${fmt(FLY.mass,0)} g at ${FLY.fmax} Hz or less. Raise the flapping limit or lower the mass.</p>`:'';
+  if(!keys.length)return `<div class="card"><h3>Picks</h3>${none}</div>`;
+  const row=(lab,f)=>`<tr><th>${lab}</th>${keys.map(k=>`<td class="n">${f(pk[k],k)}</td>`).join('')}</tr>`,mot=pwrLimit();
+  let h=`<div class="card"><h3>Picks</h3>${none}<div class="grid3" style="margin-bottom:10px">${keys.map(k=>{const x=pk[k],i=x.i;return `<div class="wcell" style="cursor:default"><div class="small" style="font-weight:650;color:${css(FLY_COL[k])}">${FLY_NAME[k]}</div>${wingSVG(i,{spanMax:420,color:css(FLY_COL[k]),zone:false})}<div class="tiny muted" style="margin-top:4px">${why[k]}</div><div class="tiny muted">${esc(studyOf(i))} · <code>${C.k[i]}</code></div><button class="playbtn" onclick="showOnMap(${i})">◎ on map</button></div>`}).join('')}</div>`;
+  h+=`<div style="overflow-x:auto"><table class="small"><tr><th></th>${keys.map(k=>`<th class="n" style="color:${css(FLY_COL[k])}">${FLY_NAME[k]}</th>`).join('')}</tr>`
+    +row('Half-span · area',x=>`${Math.round(SPAN[x.i])} mm · ${fmt(AREA[x.i],0)} cm²`)
+    +row('Wing mass, 0.5 mm carbon',x=>`${fmt(x.mass*1000,1)} g`)
+    +row('Swim, 1 Hz water: thrust at torque',x=>`${fmt(x.T,2)} N at ${fmt(x.Q,2)} N·m`)
+    +row('Fly: lift ÷ root torque in air',x=>`${fmt(flyPhi(x),3)} N per N·m`)
+    +row(`Air frequency to carry ${fmt(FLY.mass,0)} g`,x=>{const f=flyFreq(x);return `${fmt(f,1)} Hz${f>FLY.fmax+1e-9?' <span class="pill bad">over limit</span>':''}`})
+    +row('Root torque at that frequency',x=>{const a=flyAt(x,flyFreq(x));return `${fmt(a.Mfl+a.Min,2)} N·m <span class="tiny muted">(${fmt(a.Mfl,2)} + ${fmt(a.Min,2)})</span>`})
+    +row('Peak fluid power per wing, air',x=>{const p=flyAt(x,flyFreq(x)).P;return `${fmt(p,0)} W${p>mot?` <span class="pill bad">${fmt(p/mot,1)}× motor share</span>`:''}`})
+    +row('Peak fluid power per wing, water',x=>`${fmt(x.Q*OMEGA_PER_HZ,1)} W`)
+    +`</table></div><p class="tiny muted">Torque in brackets: fluid + wing inertia. Power: peak fluid torque × peak flap rate (3.29·f rad/s), the same upper estimate as Top performing wings; the inertial part is reactive and could be returned by a spring, so it is not counted.</p></div>`;
+  return h}
+function flyWhyCard(x){if(!x)return '';const f=flyFreq(x),wP=x.Q*OMEGA_PER_HZ,a=flyAt(x,f),wIn=FLY_ACC*x.I;
+  const bars=[['Water, 1 Hz',x.Q,wIn],[`Air, ${fmt(f,1)} Hz`,a.Mfl,a.Min]],mx=Math.max(...bars.map(b=>b[1]+b[2])),W=1000,bh=26,lab=150,sc=(W-lab-90)/mx;
+  let g='';bars.forEach(([n,fl,inr],k)=>{const y=8+k*(bh+14);g+=`<text x="${lab-8}" y="${y+bh/2+4}" text-anchor="end">${n}</text><rect x="${lab}" y="${y}" width="${fl*sc}" height="${bh}" fill="${css('--s1')}" data-tip="Fluid torque: ${fmt(fl,3)} N·m"/><rect x="${lab+fl*sc}" y="${y}" width="${Math.max(inr*sc,0.5)}" height="${bh}" fill="${css('--s2')}" data-tip="Wing inertia: ${fmt(inr,3)} N·m"/><text x="${lab+(fl+inr)*sc+6}" y="${y+bh/2+4}">${fmt(fl+inr,2)} N·m</text>`});
+  const svg=`<svg viewBox="0 0 ${W} ${8+2*(bh+14)}" width="100%" style="display:block" role="img" aria-label="Root torque, fluid and wing inertia, in water and in air">${g}</svg>`;
+  const mot=pwrLimit(),wm=x.mass*2*1000;
+  return `<div class="card"><h3>Why one robot that does both is hard</h3><p class="small" style="max-width:980px">The same outline (${x===flyPicks(flyPool()).both?'the best-at-both pick':'the best swimmer'}, ${Math.round(SPAN[x.i])} mm), carrying the same ${fmt(a.L,2)} N per wing in air that a ${fmt(FLY.mass,0)} g robot needs. In water its own mass adds ${fmt(100*wIn/x.Q,1)} % to the root torque; in air it is ${fmt(100*a.Min/(a.Mfl+a.Min),0)} % of it.</p>`
+    +legend([[css('--s1'),'fluid torque'],[css('--s2'),'wing inertia (0.5 mm carbon)']])+svg
+    +`<ul class="f small" style="max-width:980px;margin-top:10px">
+      <li><b>Density.</b> Air is ${fmt(1/FLY_R,0)}× less dense, so the same wing must flap √${fmt(1/FLY_R,0)} ≈ ${fmt(Math.sqrt(1/FLY_R),1)}× faster for the same force. This one goes from 1 Hz in water to ${fmt(f,1)} Hz in air.</li>
+      <li><b>What the force is for.</b> A swimmer near neutral buoyancy only beats drag: ${fmt(x.T,2)} N per wing is thrust. A flyer must carry its full weight on the wings, so the needed force is set by mass, and every gram of wing, motor and battery raises it.</li>
+      <li><b>Inertia takes over.</b> In water the fluid moves with the wing and dominates its loads. In air the sheet's own mass (${fmt(wm,0)} g for two wings) does, so the root torque rises from ${fmt(x.Q+wIn,2)} N·m to ${fmt(a.Mfl+a.Min,2)} N·m. Insects recover that inertial work with an elastic thorax; a direct drive pays it every stroke.</li>
+      <li><b>One drivetrain, two operating points.</b> Peak fluid power per wing goes from ${fmt(wP,1)} W to ${fmt(a.P,0)} W, ${a.P>mot?`${fmt(a.P/mot,1)}× the ${fmt(mot,1)} W motor share`:`within the ${fmt(mot,1)} W motor share`}, at ${fmt(f,0)}× the flap rate. A gear ratio that suits one fluid stalls or over-speeds the motor in the other.</li>
+      <li><b>Flexibility flips.</b> In water the sheet's passive pitch, driven by fluid load, gives the flexible wings their thrust gain. In air the same sheet would twist under its own inertia, with timing set by the stroke, not the flow. The rigid rescaling here cannot show which way that goes.</li></ul></div>`}
 function renderElastic(){renderStiff();renderSpan();$('#el-cov').innerHTML=coverageSpanCard()}
 const RENDERED={};
 function go(t){$$('#nav button').forEach(b=>{b.classList.toggle('on',b.dataset.t===t);if(b.dataset.t===t&&b.scrollIntoView&&matchMedia('(max-width:760px)').matches)b.scrollIntoView({block:'nearest',inline:'nearest'})});$$('section.tab').forEach(s=>s.classList.toggle('on',s.id==='t-'+t));
   try{history.replaceState(null,'','#'+t)}catch(e){}
-  if(!RENDERED[t]){RENDERED[t]=1;({build:renderBuild,elastic:renderElastic,overview:renderOverview,winners:renderWinners,opt:renderOpt,conv:renderConv,freq:renderFreq,map:()=>{initMapControls();drawMap()}})[t]()}
+  if(!RENDERED[t]){RENDERED[t]=1;({build:renderBuild,elastic:renderElastic,overview:renderOverview,winners:renderWinners,opt:renderOpt,conv:renderConv,freq:renderFreq,fly:renderFly,map:()=>{initMapControls();drawMap()}})[t]()}
   else if(t==='map')requestDraw()}
 $$('#nav button').forEach(b=>b.onclick=()=>go(b.dataset.t));
 {const ft=$('#f-toggle');if(ft)ft.onclick=()=>{const c=ft.closest('.filters'),o=c.classList.toggle('open');ft.setAttribute('aria-expanded',o);ft.textContent=o?'Hide filters':'Filters'}}
-function rerenderAll(){for(const t of Object.keys(RENDERED)){if(t==='map'){renderChips();updateCounts();requestDraw()}else({build:renderBuild,elastic:renderElastic,overview:renderOverview,winners:renderWinners,opt:renderOpt})[t]()}}
+function rerenderAll(){for(const t of Object.keys(RENDERED)){if(t==='map'){renderChips();updateCounts();requestDraw()}else({build:renderBuild,elastic:renderElastic,overview:renderOverview,winners:renderWinners,opt:renderOpt,fly:renderFly})[t]()}}
 basketUI();
 $('#theme').onclick=()=>{const cur=document.documentElement.dataset.theme||(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light');
   document.documentElement.dataset.theme=cur==='dark'?'light':'dark';try{localStorage.setItem('atlas-theme',document.documentElement.dataset.theme)}catch(e){}rerenderAll()};
 try{const t=localStorage.getItem('atlas-theme');if(t)document.documentElement.dataset.theme=t}catch(e){}
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',rerenderAll);
-{const t=location.hash.slice(1).replace(/[^a-z]/g,''),old={stiff:'elastic',span:'elastic'};go(old[t]||(t in{build:1,elastic:1,overview:1,map:1,winners:1,opt:1,conv:1,freq:1}?t:'overview'));if(t==='span'){const j=()=>{const e=document.getElementById('el-span');e&&e.scrollIntoView&&e.scrollIntoView()};setTimeout(j,0);window.addEventListener('load',j)}}
+{const t=location.hash.slice(1).replace(/[^a-z]/g,''),old={stiff:'elastic',span:'elastic'};go(old[t]||(t in{build:1,elastic:1,overview:1,map:1,winners:1,opt:1,conv:1,freq:1,fly:1}?t:'overview'));if(t==='span'){const j=()=>{const e=document.getElementById('el-span');e&&e.scrollIntoView&&e.scrollIntoView()};setTimeout(j,0);window.addEventListener('load',j)}}
 </script>
 </body>
 </html>
