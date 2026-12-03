@@ -108,6 +108,22 @@
       return e;
     }
 
+    function flowErrors(flow, kind, structure) {
+      if (flow === null) return [];
+      if (!isObj(flow)) return ['flow: {"fluid": "water" or "air", "speeds": [m/s or "matched", ...]}'];
+      const e = Object.keys(flow).filter(k => k !== "fluid" && k !== "speeds").map(k => `flow.${k}: unknown field`);
+      if (!has(L.fluids, get(flow, "fluid")) || typeof flow.fluid !== "string") e.push(`flow.fluid: one of ${Object.keys(L.fluids).join(", ")}`);
+      const sp = get(flow, "speeds", [L.template_speed]), [VLO, VHI] = L.speed_range;
+      if (!Array.isArray(sp) || !sp.length || new Set(sp.map(x => JSON.stringify(x))).size !== sp.length
+          || !sp.every(x => x === "matched" || (isNum(x) && VLO <= x && x <= VHI)))
+        e.push(`flow.speeds: a non-empty list without repeats of speeds ${g(VLO)}-${g(VHI)} m/s or "matched"`);
+      if (kind === "evolutionary") e.push("flow: not for evolutionary studies (they search in water at the template speed)");
+      if (structure === "matched") e.push("flow: not for matched studies");
+      return e;
+    }
+    const fluidOf = spec => isObj(get(spec, "flow")) ? get(spec.flow, "fluid", "water") : "water";
+    const speedsOf = spec => isObj(get(spec, "flow")) ? get(spec.flow, "speeds", [L.template_speed]) : [L.template_speed];
+
     function caseCount(spec) {
       if (spec.kind === "evolutionary") {
         const searches = spec.models.length * spec.frequencies_hz.length * spec.search.objectives.length;
@@ -116,7 +132,7 @@
       }
       const nw = spec.kind === "geometry-sweep" ? spec.sweep.count
         : (spec.wings.designs || []).length + (spec.wings.from_atlas || []).length;
-      return nw * spec.models.length * spec.frequencies_hz.length * get(spec, "numerics", [DEF]).length;
+      return nw * spec.models.length * spec.frequencies_hz.length * get(spec, "numerics", [DEF]).length * speedsOf(spec).length;
     }
 
     function validate(spec) {
@@ -147,11 +163,16 @@
             e.push("models: rigid wings have no structure to bend; remove 'rigid' for spanwise or matched studies");
         }
       }
+      const fe = flowErrors(get(spec, "flow"), kind, structure);
+      e.push(...fe);
+      const [RLO, RHI] = !fe.length && fluidOf(spec) === "air" ? L.freq_range_air : [FLO, FHI];
       const freqs = get(spec, "frequencies_hz");
       if (freqs !== null) {
         if (!Array.isArray(freqs) || !freqs.length || !freqs.every(isNum) || new Set(freqs).size !== freqs.length)
           e.push("frequencies_hz: a non-empty list of distinct numbers");
-        else if (!freqs.every(f => FLO <= f && f <= FHI)) e.push(`frequencies_hz: each ${g(FLO)}-${g(FHI)} Hz`);
+        else if (!freqs.every(f => RLO <= f && f <= RHI)) e.push(`frequencies_hz: each ${g(RLO)}-${g(RHI)} Hz in ${!fe.length ? fluidOf(spec) : "water"}`);
+        else if (!fe.length && speedsOf(spec).includes("matched") && Math.max(...freqs) * L.template_speed > L.speed_range[1])
+          e.push(`flow.speeds: a matched speed at ${g(Math.max(...freqs))} Hz is above ${g(L.speed_range[1])} m/s`);
       }
       const numerics = get(spec, "numerics", [DEF]);
       if (!Array.isArray(numerics) || !numerics.length) e.push("numerics: a non-empty list of numerical settings");

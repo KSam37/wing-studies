@@ -21,6 +21,8 @@ A planned study is how a new simulation question enters the project. Each study 
 
 `structure` is `chordwise`, `spanwise` or `matched`. With `matched`, every wing is solved both chordwise-only and with spanwise bending. A matched evolutionary search climbs chordwise, then re-solves each search winner as a matched pair. Rigid models can't be combined with `spanwise` or `matched`.
 
+`flow` sets the fluid and the forward speed along the flapping axis: `{"fluid": "air", "speeds": ["matched", 0.5]}`. Without it a study is water at the template's 0.5 m/s, exactly as before (its cases and cache keys don't change). Air allows 1–60 Hz. `matched` is 0.5 m/s × f / 1 Hz, the water template's advance ratio; at that speed a rigid air solve should equal the 1 Hz water result scaled by ρ·f², which is how the atlas's *Swim vs fly* tab checks its rescaling. Every speed multiplies the case count. `flow` is for design sets and geometry sweeps, not evolutionary or matched studies. Air studies never join the Wing map (every map row is a water result); the site gives them to *Swim vs fly* as `D.air_runs`.
+
 ## Workflow
 
 ```powershell

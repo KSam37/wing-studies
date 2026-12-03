@@ -43,6 +43,14 @@ NODES = 8                       # chord stations per wing, root to tip (as in ev
 NUMERICS_DEFAULT = {"span_panels": 8, "chord_panels": 4, "steps_per_cycle": 50, "cycles": 4}
 NUMERICS_RANGES = {"span_panels": (2, 32), "chord_panels": (2, 16), "steps_per_cycle": (20, 400), "cycles": (2, 10)}
 FREQ_RANGE = (0.25, 3.0)
+# Flow: the fluid and the forward speed along the flapping axis. Every study before 2026-12-03 is water at the
+# template's 0.5 m/s, and a spec without "flow" still means exactly that (its cases and cache keys are unchanged).
+# Air needs much higher flapping frequencies for comparable loads, so it has its own range. A speed of "matched"
+# is 0.5 m/s x f / 1 Hz: the water template's advance ratio, which checks the rho*f^2 rescaling of water results.
+FLUIDS = {"water": {"rho": 998.2, "nu": 1.004e-6}, "air": {"rho": 1.204, "nu": 1.516e-5}}
+FREQ_RANGE_AIR = (1.0, 60.0)
+SPEED_RANGE = (0.05, 30.0)
+TEMPLATE_SPEED = 0.5
 HALF_SPAN_RANGE = (100.0, 800.0)
 CHORD_RANGE = (5.0, 400.0)
 SWEEP_COUNT = (1, 4096)
@@ -65,7 +73,7 @@ SEED_ROOT_MM = 200.0            # family seeds use the campaigns' fixed 200 mm r
 ID_RE = re.compile(r"^\d{4}-\d{2}-\d{2}-[a-z0-9]+(?:-[a-z0-9]+)*$")
 KEY_RE = re.compile(r"^[0-9a-f]{24}$")
 TOP_KEYS = {"schema", "id", "title", "author", "question", "kind", "structure", "models", "frequencies_hz",
-            "numerics", "wings", "sweep", "search", "budget", "parent", "notes"}
+            "numerics", "wings", "sweep", "search", "budget", "parent", "notes", "flow"}
 REQUIRED = ("schema", "id", "title", "author", "question", "kind", "models", "frequencies_hz")
 
 
@@ -155,13 +163,18 @@ def validate(spec: dict) -> list[str]:
                 e.append(f"models: unknown {bad}; choose from {', '.join(MODELS)}")
             if "rigid" in models and structure in ("spanwise", "matched"):
                 e.append("models: rigid wings have no structure to bend; remove 'rigid' for spanwise or matched studies")
+    fe = _flow_errors(spec.get("flow"), kind, structure)
+    e += fe
+    frange = FREQ_RANGE_AIR if not fe and fluid_of(spec) == "air" else FREQ_RANGE
     freqs = spec.get("frequencies_hz")
     if freqs is not None:
         if (not isinstance(freqs, list) or not freqs or not all(_num(f) for f in freqs)
                 or len(set(freqs)) != len(freqs)):
             e.append("frequencies_hz: a non-empty list of distinct numbers")
-        elif not all(FREQ_RANGE[0] <= f <= FREQ_RANGE[1] for f in freqs):
-            e.append(f"frequencies_hz: each {FREQ_RANGE[0]:g}-{FREQ_RANGE[1]:g} Hz")
+        elif not all(frange[0] <= f <= frange[1] for f in freqs):
+            e.append(f"frequencies_hz: each {frange[0]:g}-{frange[1]:g} Hz in {fluid_of(spec) if not fe else 'water'}")
+        elif not fe and "matched" in speeds_of(spec) and max(freqs) * TEMPLATE_SPEED > SPEED_RANGE[1]:
+            e.append(f"flow.speeds: a matched speed at {max(freqs):g} Hz is above {SPEED_RANGE[1]:g} m/s")
     numerics = spec.get("numerics", [NUMERICS_DEFAULT])
     if not isinstance(numerics, list) or not numerics:
         e.append("numerics: a non-empty list of numerical settings")
@@ -317,6 +330,38 @@ def _search_errors(search) -> list[str]:
     return e
 
 
+def _flow_errors(flow, kind, structure) -> list[str]:
+    if flow is None:
+        return []
+    if not isinstance(flow, dict):
+        return ["flow: {\"fluid\": \"water\" or \"air\", \"speeds\": [m/s or \"matched\", ...]}"]
+    e = [f"flow.{k}: unknown field" for k in flow if k not in ("fluid", "speeds")]
+    if flow.get("fluid") not in FLUIDS:
+        e.append(f"flow.fluid: one of {', '.join(FLUIDS)}")
+    sp = flow.get("speeds", [TEMPLATE_SPEED])
+    if (not isinstance(sp, list) or not sp or len({json.dumps(x) for x in sp}) != len(sp)
+            or not all(x == "matched" or (_num(x) and SPEED_RANGE[0] <= x <= SPEED_RANGE[1]) for x in sp)):
+        e.append(f"flow.speeds: a non-empty list without repeats of speeds {SPEED_RANGE[0]:g}-{SPEED_RANGE[1]:g} m/s or \"matched\"")
+    if kind == "evolutionary":
+        e.append("flow: not for evolutionary studies (they search in water at the template speed)")
+    if structure == "matched":
+        e.append("flow: not for matched studies")
+    return e
+
+
+def fluid_of(spec: dict) -> str:
+    return (spec.get("flow") or {}).get("fluid", "water")
+
+
+def speeds_of(spec: dict) -> list:
+    flow = spec.get("flow")
+    return list(flow.get("speeds", [TEMPLATE_SPEED])) if isinstance(flow, dict) else [TEMPLATE_SPEED]
+
+
+def speed_mps(speed, freq: float) -> float:
+    return round(TEMPLATE_SPEED * freq, 6) if speed == "matched" else float(speed)
+
+
 def search_of(spec: dict) -> dict:
     return {**SEARCH_DEFAULT, **spec["search"]}
 
@@ -403,22 +448,28 @@ def case_count(spec: dict) -> int:
         return searches * (per + (1 if spec.get("structure") == "matched" else 0))
     n_w = (spec["sweep"]["count"] if spec["kind"] == "geometry-sweep"
            else len(spec["wings"].get("designs") or []) + len(spec["wings"].get("from_atlas") or []))
-    return n_w * len(spec["models"]) * len(spec["frequencies_hz"]) * len(spec.get("numerics", [NUMERICS_DEFAULT]))
+    return (n_w * len(spec["models"]) * len(spec["frequencies_hz"]) * len(spec.get("numerics", [NUMERICS_DEFAULT]))
+            * len(speeds_of(spec)))
 
 
 def expand(spec: dict, wings: list[dict] | None = None) -> list[dict]:
-    """Every case of the study, in a stable order: wing, model, frequency, numerics."""
+    """Every case of the study, in a stable order: wing, model, frequency, numerics, speed.
+
+    Cases of a study with "flow" also carry "fluid" and "speed_mps"; without it they are unchanged."""
     wings = wings_of(spec) if wings is None else wings
     structure = spec.get("structure", "chordwise")
+    flow = spec.get("flow") is not None
     cases = []
     for w in wings:
         for m in spec["models"]:
             for f in spec["frequencies_hz"]:
                 for n in spec.get("numerics", [NUMERICS_DEFAULT]):
-                    cases.append({"case_id": f"c{len(cases) + 1:04d}", "wing": w["name"], "model": m,
-                                  "structure": structure, "freq": float(f), "chords_mm": list(w["chords_mm"]),
-                                  "half_span_mm": float(w["half_span_mm"]), "numerics": numerics_of(n),
-                                  **({"atlas_key": w["atlas_key"]} if w.get("atlas_key") else {})})
+                    for sp in speeds_of(spec):
+                        cases.append({"case_id": f"c{len(cases) + 1:04d}", "wing": w["name"], "model": m,
+                                      "structure": structure, "freq": float(f), "chords_mm": list(w["chords_mm"]),
+                                      "half_span_mm": float(w["half_span_mm"]), "numerics": numerics_of(n),
+                                      **({"atlas_key": w["atlas_key"]} if w.get("atlas_key") else {}),
+                                      **({"fluid": fluid_of(spec), "speed": sp, "speed_mps": speed_mps(sp, f)} if flow else {})})
     return cases
 
 
@@ -439,6 +490,8 @@ def limits() -> dict:
             "solves_per_lineage": list(SOLVES_PER_LINEAGE), "step_range": list(STEP_RANGE),
             "min_chord_range": list(MIN_CHORD_RANGE), "seed_root_mm": SEED_ROOT_MM,
             "span_step_range": list(SPAN_STEP_RANGE),
+            "fluids": FLUIDS, "freq_range_air": list(FREQ_RANGE_AIR), "speed_range": list(SPEED_RANGE),
+            "template_speed": TEMPLATE_SPEED,
             "id_re": ID_RE.pattern, "key_re": KEY_RE.pattern, "top_keys": sorted(TOP_KEYS),
             "required": list(REQUIRED), "placeholders": PLACEHOLDERS}
 

@@ -299,6 +299,10 @@ def _evaluate(task: dict) -> dict:
           "span_panels": task["span_panels"], "chord_panels": task["chord_panels"]}
     if task.get("dt_divisor"):
         ov["dt_s"] /= task["dt_divisor"]
+    if task.get("fluid"):                                     # planned study "flow": fluid properties replace the template's water
+        ov["rho"], ov["nu"] = task["fluid"]["rho"], task["fluid"]["nu"]
+    if task.get("speed_mps") is not None:                     # and the forward speed along the flapping axis
+        case["speed_mps"] = task["speed_mps"]
     cfg = None
     if task["thickness_mm"] is not None:
         cfg = elastic.ElasticConfig.from_dict({"stiffness_model": "plate", "thickness_m": task["thickness_mm"] * 1e-3,

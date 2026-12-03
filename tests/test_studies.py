@@ -137,6 +137,20 @@ class Expansion(unittest.TestCase):
         self.assertTrue(all(c["structure"] == "matched" for c in S.expand(s)))
         self.assertTrue(any("rigid" in e for e in S.validate(design_spec(structure="matched", models=["rigid"]))))
 
+    def test_flow(self):
+        plain = S.expand(design_spec())
+        self.assertFalse(any("fluid" in c or "speed_mps" in c for c in plain))      # water specs: cases unchanged
+        s = design_spec(models=["rigid"], frequencies_hz=[10, 20], flow={"fluid": "air", "speeds": ["matched", 0.5]})
+        self.assertEqual(S.validate(s), [])
+        cases = S.expand(s)
+        self.assertEqual(len(cases), S.case_count(s))
+        self.assertEqual(len(cases), 4)
+        self.assertEqual([(c["freq"], c["speed_mps"]) for c in cases], [(10, 5.0), (10, 0.5), (20, 10.0), (20, 0.5)])
+        self.assertTrue(all(c["fluid"] == "air" for c in cases))
+        self.assertTrue(any("frequencies_hz" in e for e in S.validate(design_spec(frequencies_hz=[10]))))
+        self.assertTrue(any("frequencies_hz" in e for e in S.validate(design_spec(frequencies_hz=[0.5], flow={"fluid": "air"}))))
+        self.assertTrue(any("flow" in e for e in S.validate(design_spec(structure="matched", models=["t0.50"], flow={"fluid": "air"}))))
+
     def test_spec_hash_ignores_key_order(self):
         s = design_spec()
         t = json.loads(json.dumps(s, sort_keys=True))
@@ -204,7 +218,11 @@ class SchemaAgreement(unittest.TestCase):
     def test_ranges(self):
         P, defs = SCHEMA["properties"], SCHEMA["$defs"]
         f = P["frequencies_hz"]["items"]
-        self.assertEqual((f["minimum"], f["maximum"]), S.FREQ_RANGE)
+        self.assertEqual((f["minimum"], f["maximum"]), (S.FREQ_RANGE[0], S.FREQ_RANGE_AIR[1]))
+        fl = P["flow"]["properties"]
+        self.assertEqual(fl["fluid"]["enum"], list(S.FLUIDS))
+        v = fl["speeds"]["items"]["anyOf"][0]
+        self.assertEqual((v["minimum"], v["maximum"]), S.SPEED_RANGE)
         for k, (lo, hi) in S.NUMERICS_RANGES.items():
             n = defs["numerics"]["properties"][k]
             self.assertEqual((n["minimum"], n["maximum"], n["default"]), (lo, hi, S.NUMERICS_DEFAULT[k]), k)
@@ -304,6 +322,12 @@ class RunAndMerge(unittest.TestCase):
         self.assertEqual(D["studies"][1]["id"], self.spec["id"])
         self.assertEqual(D["cols"]["src"][1:], [A.SRC_STUDY])
         self.assertEqual(len(D["cols"]["C"]), 8 * 2)
+        air = dict(one, id="2026-12-03-air", flow={"fluid": "air", "speeds": [0.5]}, frequencies_hz=[10.0])
+        n0 = len(D["cols"]["s"])
+        self.assertEqual(A.merge(D, [(air, dict(results, study=air["id"]))]), 0)    # air never joins the Wing map
+        self.assertEqual(len(D["cols"]["s"]), n0)
+        self.assertEqual(D["air_runs"][0]["id"], "2026-12-03-air")
+        self.assertEqual(D["air_runs"][0]["rho"], S.FLUIDS["air"]["rho"])
         self.assertIn("50 steps per cycle", D["row_notes"]["1"])
 
     def test_evolutionary_span_move(self):

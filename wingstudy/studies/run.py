@@ -23,7 +23,7 @@ from pathlib import Path
 from . import spec as S
 
 CACHE = S.ROOT / "outputs" / "study-cache"
-TEMPLATE_CASE = 7657                       # motion and fluid template: 0.5 m/s, 30 deg stroke, water
+TEMPLATE_CASE = 7657                       # motion and fluid template: 0.5 m/s, 30 deg stroke, water (spec "flow" overrides)
 DT_REFINEMENTS = [1, 2, 4]
 SPANWISE_OPTIONS = {"spanwise_bending": True, "large_deflection": True, "max_bend_deg": 75.0,
                     "max_tip_deflection_fraction": 0.95}
@@ -47,6 +47,8 @@ def job_for(case: dict, code_digest: str) -> dict:
     n = case["numerics"]
     rod = ROD_5x3 if model["rod"] else None
     if case["structure"] == "matched":
+        if case.get("fluid"):
+            raise ValueError("matched studies run in water at the template speed only")
         w = {"chords": list(case["chords_mm"]), "half_span": case["half_span_mm"], "freq": case["freq"],
              "template_case": TEMPLATE_CASE, "thickness_mm": model["thickness_mm"], "rod": rod or {},
              "material": PLAIN_WEAVE,
@@ -61,6 +63,9 @@ def job_for(case: dict, code_digest: str) -> dict:
             "thickness_mm": model["thickness_mm"], "rod": rod, "material": PLAIN_WEAVE, "template": TEMPLATE_CASE,
             "steps_per_cycle": n["steps_per_cycle"], "cycles": n["cycles"], "span_panels": n["span_panels"],
             "chord_panels": n["chord_panels"], "dt_refinements": DT_REFINEMENTS, "numerics": "study", "dt_divisor": None}
+    if case.get("fluid"):                 # only studies with "flow": water studies keep their tasks and keys
+        task["fluid"] = {"name": case["fluid"], **S.FLUIDS[case["fluid"]]}
+        task["speed_mps"] = case["speed_mps"]
     key = design_key(task["level"], task["freq"], task["chords"], task["half_span"], "study",
                      context={"structure": case["structure"], "task": task, "code": code_digest})
     return {"engine": "design", "key": key, "input": dict(task, key=key)}
