@@ -108,6 +108,17 @@ def merge(D: dict, studies: list[tuple[dict, dict]]) -> int:
     notes = D.setdefault("row_notes", {})
     added = 0
     for spec, results in studies:
+        if S.fluid_of(spec) != "water":
+            # Air runs never join the Wing map, whose every row is a water result; the Swim vs fly tab reads them.
+            D.setdefault("air_runs", []).append({
+                "id": spec["id"], "title": spec["title"], "question": spec["question"], "author": spec["author"],
+                "fluid": S.fluid_of(spec), "rho": S.FLUIDS[S.fluid_of(spec)]["rho"], "completed": results.get("completed"),
+                "code": results["code"]["digest"],
+                "cases": [{k: c.get(k) for k in ("case_id", "wing", "atlas_key", "model", "structure", "freq", "speed",
+                                                 "speed_mps", "chords_mm", "half_span_mm", "numerics", "key", "status",
+                                                 "thrust_N", "torque_Nm", "rms_lift_N", "tip_twist_deg", "error")}
+                          for c in results["cases"]]})
+            continue
         sid = len(D["studies"])
         D["studies"].append({"id": spec["id"], "label": spec["title"], "short": spec["title"][:28],
                              "about": f"{spec['question']} Planned study by {spec['author']}; "

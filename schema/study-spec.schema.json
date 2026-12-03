@@ -82,8 +82,9 @@
       "items": {
         "type": "number",
         "minimum": 0.25,
-        "maximum": 3.0
-      }
+        "maximum": 60.0
+      },
+      "description": "0.25-3 Hz in water; 1-60 Hz when flow.fluid is air."
     },
     "numerics": {
       "type": "array",
@@ -294,6 +295,42 @@
     },
     "notes": {
       "type": "string"
+    },
+    "flow": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "fluid"
+      ],
+      "description": "Fluid and forward speed along the flapping axis. Omit for water at the template's 0.5 m/s (every earlier study). \"matched\" is 0.5 m/s x f / 1 Hz, the water template's advance ratio. Not for evolutionary or matched studies.",
+      "properties": {
+        "fluid": {
+          "enum": [
+            "water",
+            "air"
+          ]
+        },
+        "speeds": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "default": [
+            0.5
+          ],
+          "items": {
+            "anyOf": [
+              {
+                "type": "number",
+                "minimum": 0.05,
+                "maximum": 30.0
+              },
+              {
+                "const": "matched"
+              }
+            ]
+          }
+        }
+      }
     }
   },
   "allOf": [

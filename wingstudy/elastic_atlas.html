@@ -2083,11 +2083,41 @@ function renderFly(){const el=$('#t-fly');if(!el)return;const P=flyPool();
       xlabel:`Swim: mean thrust in water at 1 Hz (N), peak fluid torque ≤ ${FLY.budget} N·m`,ylabel:'Fly: lift ÷ root torque in air (N per N·m)',h:340})
     +`<p class="tiny muted">Lift per root torque in air does not depend on the air frequency: lift and both torque parts all scale with f². It is T ÷ (Q + ${fmt(FLY_ACC/FLY_R,0)}·I) from the 1 Hz water thrust T, fluid torque Q and the wing's root mass moment I.</p></div>`;
   h+=flyWhyCard(pk.both||pk.swim);
-  h+=`<div class="card"><h3>Getting real air runs</h3><ol class="small" style="max-width:980px;margin:4px 0 0;padding-left:20px">
-    <li><b>Cheapest: a rigid design set in air.</b> Add a fluid choice (water or air: ρ and ν) to the study spec, its browser port and the solver settings, then solve the three picks and a few dozen frontier outlines rigid at 10, 20 and 30 Hz, both at the matched speed (0.5·f m/s, which checks this rescaling) and at 0.5 m/s (near hover). Rigid 8 × 4 solves take seconds each, so this is minutes of compute. It changes the code identity, which is intended.</li>
-    <li><b>Then the flexible sheet in air.</b> The chordwise model takes the fluid density for its added-mass term already; run the FAAV build and the picks in air to see how passive pitch behaves when the sheet's inertia, not the water, drives it.</li>
-    <li><b>Hover needs pitch.</b> These rigid wings flap at zero incidence. True hover needs a feathering stroke, which is a new motion, not a new fluid.</li></ol></div>`;
+  h+=flyAirCard();
+  h+=`<div class="card"><h3>What air runs still cannot show</h3><ul class="f small" style="max-width:980px;margin:4px 0 0">
+    <li><b>Hover needs pitch.</b> These wings flap at zero incidence. True hover needs a feathering stroke, which is a new motion, not a new fluid.</li>
+    <li><b>Total actuator torque.</b> Solved torque is still fluid torque only; the wing-inertia estimate above is what adds the sheet's mass.</li>
+    <li><b>Validation.</b> Like every result here, air solves are verified numerically (settling and stabilization agreement), not against measurements.</li></ul></div>`;
   el.innerHTML=h}
+// Real air solves (planned studies with "flow": air; D.air_runs, never on the Wing map). Rigid cases at the matched
+// speed test the rescaling above against the same outline's 1 Hz water row; the rest show what it cannot.
+function flyAirCard(){const AR=D.air_runs||[];
+  if(!AR.length)return `<div class="card"><h3>Air runs</h3><p class="small" style="max-width:980px">No air solves in this snapshot. A study spec can now set <code>"flow": {"fluid": "air", "speeds": ["matched", 0.5]}</code> (frequencies 1–60 Hz in air; <code>matched</code> is 0.5 m/s·f, the water template's advance ratio). Once one runs, this card compares it with the rescaled water results.</p></div>`;
+  const byKey=new Map(flyPool().map(x=>[C.k[x.i],x])),ok=c=>(c.status==='verified'||c.status==='ok')&&c.thrust_N!=null&&c.torque_Nm!=null;
+  const cs=AR.flatMap(st=>st.cases.map(c=>({...c,study:st})));
+  const rig=cs.filter(c=>c.model==='rigid'&&c.speed==='matched'&&ok(c)&&byKey.has(c.atlas_key));
+  const pr=c=>{const x=byKey.get(c.atlas_key),s=FLY_R*c.freq*c.freq;return {T:x.T*s,Q:x.Q*s,x}};
+  const rT=rig.map(c=>c.thrust_N/pr(c).T),rQ=rig.map(c=>c.torque_Nm/pr(c).Q);
+  const tip=c=>`<b>${esc(c.wing)}</b> · ${c.model==='rigid'?'rigid':esc(S_MODEL_LABEL(c.model))} · ${c.freq} Hz · ${fmt(c.speed_mps,1)} m/s<br>air solve: ${fmt(c.thrust_N,3)} N at ${fmt(c.torque_Nm,3)} N·m (${esc(c.status)})${c.tip_twist_deg!=null?` · ±${fmt(c.tip_twist_deg,0)}° tip twist`:''}<br><span class="muted">${esc(c.study.id)} · case ${c.case_id} · ${c.key}</span>`;
+  let h=`<div class="card"><h3>Air runs: does the rescaling hold?</h3><p class="small" style="max-width:980px">${AR.map(st=>`<b>${esc(st.title)}</b> (<code>${esc(st.id)}</code>, ${st.cases.length} cases, ρ = ${st.rho} kg/m³, code ${esc(st.code)})`).join('; ')}. `;
+  if(rig.length){const lo=Math.min(...rT),hi=Math.max(...rT);
+    h+=`For ${rig.length} rigid solves at the matched speed, the air lift is a median <b>${fmt(median(rT),3)}×</b> the rescaled water prediction (${fmt(lo,3)}–${fmt(hi,3)}×) and the fluid torque ${fmt(median(rQ),3)}×. A ratio of 1 means the scaling is exact; departures come from the wake's viscous core, which is the only place the fluid's viscosity enters.</p>`;
+    const pts=rig.map(c=>({x:pr(c).T,y:c.thrust_N,row:pr(c).x.i,tip:tip(c)+`<br>prediction from water: ${fmt(pr(c).T,3)} N`}));
+    const mx=Math.max(...pts.map(p=>Math.max(p.x,p.y)));
+    h+=legend([[css('--muted'),'rigid air solve at the matched speed'],[css('--text'),'equal (line)']])
+      +flyScatter({pts,front:[{x:0,y:0},{x:mx,y:mx}],xlabel:'Lift predicted by rescaling the 1 Hz water result (N)',ylabel:'Lift solved in air (N)',h:320})}
+  else h+=`No rigid matched-speed solve has a 1 Hz water twin in the pool, so the rescaling is not checked here.</p>`;
+  // Every case group: solved share and how lift compares with the rigid matched-speed solve of the same wing and frequency.
+  const ref=new Map(cs.filter(c=>c.model==='rigid'&&c.speed==='matched'&&ok(c)).map(c=>[c.wing+'|'+c.freq,c]));
+  const groups=new Map();for(const c of cs){const g=`${c.model}|${c.speed}|${c.freq}`;if(!groups.has(g))groups.set(g,[]);groups.get(g).push(c)}
+  h+=`<div style="overflow-x:auto"><table class="small"><tr><th>Model</th><th>Speed</th><th class="n">Air frequency</th><th class="n">Solved</th><th class="n">Lift ÷ rigid at matched speed, median</th><th class="n">Tip twist, median</th></tr>`;
+  for(const [g,L] of [...groups].sort((a,b)=>a[0].localeCompare(b[0],undefined,{numeric:true}))){const [m,sp,f]=g.split('|'),good=L.filter(ok);
+    const rr=good.map(c=>{const r0=ref.get(c.wing+'|'+c.freq);return r0&&r0.thrust_N>0?c.thrust_N/r0.thrust_N:null}).filter(v=>v!=null);
+    const tw=good.map(c=>c.tip_twist_deg).filter(v=>v!=null);
+    h+=`<tr><td>${m==='rigid'?'Rigid':esc(S_MODEL_LABEL(m))+' (chordwise)'}</td><td>${sp==='matched'?`matched (${fmt(0.5*f,1)} m/s)`:`${sp} m/s`}</td><td class="n">${f} Hz</td><td class="n">${good.length} of ${L.length}${good.length<L.length?` <span class="pill bad">${L.length-good.length} failed or unsettled</span>`:''}</td><td class="n">${rr.length?fmt(median(rr),2)+'×':'–'}</td><td class="n">${tw.length?'±'+fmt(median(tw),0)+'°':'–'}</td></tr>`}
+  h+=`</table></div><p class="tiny muted">Lift is the mean force along the flapping axis, as above. A failed or unsettled solve is a failure, not a zero, and is left out of the medians. Hover a point for its study, case and cache key.</p></div>`;
+  return h}
+const S_MODEL_LABEL=id=>(MODEL[id]&&MODEL[id].label)||id;
 function spearman(a,b){const rk=v=>{const o=v.map((x,i)=>[x,i]).sort((p,q)=>p[0]-q[0]),r=new Array(v.length);o.forEach(([,i],k)=>r[i]=k);return r},ra=rk(a),rb=rk(b),n=a.length;
   const ma=(n-1)/2;let s=0,sa=0,sb=0;for(let i=0;i<n;i++){s+=(ra[i]-ma)*(rb[i]-ma);sa+=(ra[i]-ma)**2;sb+=(rb[i]-ma)**2}return s/Math.sqrt(sa*sb)}
 function flyPicksCard(pk){const keys=['swim','fly','both'].filter(k=>pk[k]);
